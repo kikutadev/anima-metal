@@ -8,8 +8,8 @@
 <text x="28" y="152" font-size="17">MLX BF16</text>
 <rect x="260" y="134" width="235.24" height="24" rx="4" fill="#8998aa"/>
 <text x="570" y="152" text-anchor="end" font-size="17">24.00</text>
-<rect x="610" y="134" width="170.93" height="24" rx="4" fill="#8998aa"/>
-<text x="920" y="152" text-anchor="end" font-size="17">55.81</text>
+<rect x="610" y="134" width="170.95" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="152" text-anchor="end" font-size="17">55.82</text>
 <text x="28" y="194" font-size="17">MLX Q8</text>
 <rect x="260" y="176" width="235.41" height="24" rx="4" fill="#8998aa"/>
 <text x="570" y="194" text-anchor="end" font-size="17">24.02</text>
@@ -23,8 +23,8 @@
 <text x="28" y="290" font-size="17">Anima Metal Dense</text>
 <rect x="260" y="272" width="36.00" height="24" rx="4" fill="#43b79c"/>
 <text x="570" y="290" text-anchor="end" font-size="17">3.67</text>
-<rect x="610" y="272" width="140.22" height="24" rx="4" fill="#43b79c"/>
-<text x="920" y="290" text-anchor="end" font-size="17">45.78</text>
+<rect x="610" y="272" width="140.23" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="290" text-anchor="end" font-size="17">45.79</text>
 <text x="28" y="332" font-size="17">Anima Metal MLP INT8</text>
 <rect x="260" y="314" width="28.08" height="24" rx="4" fill="#43b79c"/>
 <text x="570" y="332" text-anchor="end" font-size="17">2.86</text>

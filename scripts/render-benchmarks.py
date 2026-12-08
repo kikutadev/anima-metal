@@ -2,6 +2,10 @@
 from pathlib import Path
 import json
 from html import escape
+from decimal import Decimal, ROUND_HALF_UP
+
+def mean_wall(a,b):
+    return float(((Decimal(str(a))+Decimal(str(b)))/2).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP))
 
 ROOT=Path(__file__).resolve().parents[1]
 def read(name):
@@ -76,7 +80,7 @@ def stock_chart():
                 vals=[r[n]['os_time']['wall_seconds'] for n in ('mlx','rust')]
             if i==0:
                 key='peak_physical_footprint_bytes' if col==0 else 'wall_seconds'
-                vals=[(v+repeat[n][key]/(2**30 if col==0 else 1))/2 for n,v in zip(('mlx','rust'),vals)]
+                vals=[(v+repeat[n][key]/2**30)/2 if col==0 else mean_wall(v,repeat[n][key]) for n,v in zip(('mlx','rust'),vals)]
             a.append(f'<text x="{x}" y="{y}" font-size="17">{size}</text>')
             for j,v in enumerate(vals):
                 yy=y+13+j*29
@@ -93,7 +97,7 @@ def quant_chart():
     rows=[]
     for backend,label,precision in [('mlx','MLX','BF16'),('rust','Anima Metal','Dense')]:
         mem=(dense['mlx']['os_time']['time_peak_footprint_bytes'] if backend=='mlx' else dense['rust']['pipeline_report']['peak_stage_physical_footprint_bytes'])
-        rows.append((f'{label} {precision}',(mem+repeat[backend]['peak_physical_footprint_bytes'])/2/2**30,(dense[backend]['os_time']['wall_seconds']+repeat[backend]['wall_seconds'])/2,backend))
+        rows.append((f'{label} {precision}',(mem+repeat[backend]['peak_physical_footprint_bytes'])/2/2**30,mean_wall(dense[backend]['os_time']['wall_seconds'],repeat[backend]['wall_seconds']),backend))
         for bits in (8,4):
             r=next(r for r in read(f'stock-mlx-q{bits}-v11')['runs'] if r['backend']==backend)
             rows.append((f'{label} '+(f'Q{bits}' if backend=='mlx' else f'MLP INT{bits}'),r['peak_physical_footprint_bytes']/2**30,r['wall_seconds'],backend))

@@ -39,7 +39,7 @@ M1 Max, 32 GB; Turbo v1.1, 8 steps, guidance 1, seed 42117, no quantization. Two
 | MFlux / MLX | Q8 | 77.56 s | 24.02 GiB | 30.41 |
 | MFlux / MLX | Q4 | 62.45 s | 23.92 GiB | 37.37 |
 | Anima Metal | Dense (Exact) | 45.79 s | 3.67 GiB | — |
-| Anima Metal | MLP INT8 | 56.21 s | 2.87 GiB | 9.40 |
+| Anima Metal | MLP INT8 | 56.21 s | 2.86 GiB | 9.40 |
 | Anima Metal | Selective MLP INT4 | 53.10 s | 2.51 GiB | 29.08 |
 
 1024×1280, same checkpoint and prompt as above. Quantized configurations: one run each. MFlux quantizes eligible transformer layers at load time; the native engine quantizes only MLP weights (four protected blocks remain INT8 in INT4 mode). Native quantized modes do not use the Exact preset. This is a comparison of practical CLI configurations, not equal quantization coverage. MLX's reported allocator peak was 14.76 GB (Q4) and 15.65 GB (Q8); the OS process footprint is the metric in the table. No prequantized checkpoint or low-RAM mode was tested here. MAE measures pixel changes, not subjective quality.
