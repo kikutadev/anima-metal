@@ -45,7 +45,7 @@ Base v1.0と[4step v3 LoRA](https://huggingface.co/sorryhyun/anima-turbo-4step/t
 ## 実行前の生成計画
 
 ```sh
-target/release/anima-metal plan 3072 4096 8 --rope-reference=1536 --rope-spectral
+target/release/anima-metal plan 1024 1280 8 --preset=exact
 ```
 
 モデルやGPUを使わず、DiTの各ステップの解像度・トークン数・ノイズ量・疎Attention予算をJSONで確認できます。DiTのカーネル設定の組合せも事前検証します。モデルファイル・VAE固有の制約・実機GPUは生成時に検証します。画質は予測しません。
@@ -60,6 +60,6 @@ target/release/anima-metal plan 3072 4096 8 --rope-reference=1536 --rope-spectra
 cargo test --release --locked
 ```
 
-[実測結果](../benchmarks/README.md)。3072×4096の固定解像度8stepは完走しましたが、人物が成立せず画質は不合格です。4Kの直接生成、段階生成、近似Attentionは研究機能であり、品質を保証する設定ではありません。CFG>1・参照画像制御は未実装。独立したRGB仕上げ処理 `finish` は利用できます。その他の実験設定は `--help` を参照してください。
+[実測結果](../benchmarks/README.md)。CFG>1・参照画像制御は未実装です。RGB仕上げ処理 `finish` は独立した後処理です。
 
 [出典とライセンス](../NOTICES.md)。モデル重みは同梱しません。公開前に新規コードのライセンスを確定する必要があります。

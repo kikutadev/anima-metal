@@ -22,6 +22,8 @@
 
 ![同一画像を生成する従来方式と最適化方式の時間比較](assets/time.svg)
 
+![MLP精度ごとのDiTメモリ](assets/mlp-memory.svg)
+
 [実測データと測定条件](benchmarks/README.md)
 
 ## 主な機能

@@ -83,7 +83,7 @@ Additional experimental exact-rounding options: `--fused-residual --direct-atten
 ## Inspect a generation plan
 
 ```sh
-target/release/anima-metal plan 3072 4096 8 --rope-reference=1536 --rope-spectral
+target/release/anima-metal plan 1024 1280 8 --preset=exact
 ```
 
 Prints the DiT grid, token count, noise schedule and sparse budget per step as JSON without opening model files or a Metal device. DiT kernel-option compatibility is checked before generation. Model files, VAE constraints and device availability are checked at execution. It is not a quality prediction.
@@ -98,9 +98,9 @@ The CLI orchestrates three native inference processes. `gpu.rs` owns Metal comma
 cargo test --release --locked
 ```
 
-## Performance and high-resolution limits
+## Scope
 
-See [benchmarks](../benchmarks/README.md) for measured values and reproducible settings. The independent decoder can reconstruct 4K latents; direct 3072×4096 generation completed all eight dense steps but failed image quality. 4K and progressive/approximate attention are research features, not quality-ready presets. Use `--help` for experimental options. CFG>1 and reference-image adapters are not implemented. VFX `finish` is a separate RGB post-process, not a diffusion feature.
+See [benchmarks](../benchmarks/README.md) for measured values and reproducible settings. CFG>1 and reference-image adapters are not implemented. VFX `finish` is a separate RGB post-process.
 
 ## Attribution and model terms
 

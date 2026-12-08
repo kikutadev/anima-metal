@@ -1,0 +1,863 @@
+{
+  "device": "M1 Max 32GB",
+  "model": "Anima Turbo v1.2",
+  "width": 768,
+  "height": 960,
+  "steps": 8,
+  "seed": 42117,
+  "runs": [
+    {
+      "block_chunk": 2,
+      "context_tokens": 512,
+      "denoise_seconds": 15.152470708,
+      "fused_gelu": false,
+      "height": 960,
+      "kv_cache": {
+        "enabled": true,
+        "logical_tokens": 512,
+        "replaced_weight_bytes": 234888192,
+        "stored_cache_bytes": 29360128,
+        "stored_tokens": 128
+      },
+      "memory": {
+        "peak_physical_footprint_bytes": 3870592288,
+        "peak_rss_bytes": 7627538432
+      },
+      "mlp_bits": 16,
+      "mlp_rows": 2880,
+      "mlp_workspace_bytes": 47185920,
+      "noise_source": "native splitmix64 box-muller",
+      "observed_metal_allocated_bytes": 3853631488,
+      "seed": 42117,
+      "self_attention_pv": "fp32",
+      "setup_seconds": 6.511085084,
+      "steps": 8,
+      "trace": [
+        {
+          "latent_rms": 0.9558419824353135,
+          "metal_allocated_bytes": 3853631488,
+          "seconds": 1.902274292,
+          "sigma": 1.0,
+          "step": 1
+        },
+        {
+          "latent_rms": 0.9042676945819295,
+          "metal_allocated_bytes": 3853631488,
+          "seconds": 1.894281083,
+          "sigma": 0.9545454382896423,
+          "step": 2
+        },
+        {
+          "latent_rms": 0.8435088903726803,
+          "metal_allocated_bytes": 3853631488,
+          "seconds": 1.892761459,
+          "sigma": 0.8999999761581421,
+          "step": 3
+        },
+        {
+          "latent_rms": 0.7721268122874553,
+          "metal_allocated_bytes": 3853631488,
+          "seconds": 1.883991542,
+          "sigma": 0.8333333134651184,
+          "step": 4
+        },
+        {
+          "latent_rms": 0.6898849777037166,
+          "metal_allocated_bytes": 3853631488,
+          "seconds": 1.9018555419999998,
+          "sigma": 0.75,
+          "step": 5
+        },
+        {
+          "latent_rms": 0.6041926398765193,
+          "metal_allocated_bytes": 3853631488,
+          "seconds": 1.8942173329999998,
+          "sigma": 0.6428571343421936,
+          "step": 6
+        },
+        {
+          "latent_rms": 0.5517112288824407,
+          "metal_allocated_bytes": 3853631488,
+          "seconds": 1.8927381250000002,
+          "sigma": 0.5,
+          "step": 7
+        },
+        {
+          "latent_rms": 0.6479644458361721,
+          "metal_allocated_bytes": 3853631488,
+          "seconds": 1.8891463750000002,
+          "sigma": 0.30000001192092896,
+          "step": 8
+        }
+      ],
+      "width": 768,
+      "vae": {
+        "decode_and_save_seconds": 1.823335959,
+        "height": 960,
+        "memory": {
+          "peak_physical_footprint_bytes": 596951808,
+          "peak_rss_bytes": 186580992
+        },
+        "observed_metal_peak_bytes": 425508864,
+        "png_bytes": 1127862,
+        "precision": "FP16 storage / FP32 accumulation",
+        "setup_seconds": 0.026154333,
+        "trace": [
+          {
+            "channels": 16,
+            "h": 120,
+            "observed_peak_bytes": 1409024,
+            "seconds": 0.002577209,
+            "stage": "post_quant",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 9994240,
+            "seconds": 0.002419375,
+            "stage": "input",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 29851648,
+            "seconds": 0.052598875,
+            "stage": "middle.0",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.428318334,
+            "stage": "middle.1",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.046310625,
+            "stage": "middle.2",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.043704333,
+            "stage": "decoder.upsamples.0",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.043303208,
+            "stage": "decoder.upsamples.1",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.044985625,
+            "stage": "decoder.upsamples.2",
+            "w": 96
+          },
+          {
+            "channels": 192,
+            "h": 240,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.018022875,
+            "stage": "decoder.upsamples.3",
+            "w": 192
+          },
+          {
+            "channels": 384,
+            "h": 240,
+            "observed_peak_bytes": 91783168,
+            "seconds": 0.073092208,
+            "stage": "decoder.upsamples.4",
+            "w": 192
+          },
+          {
+            "channels": 384,
+            "h": 240,
+            "observed_peak_bytes": 109477888,
+            "seconds": 0.091957833,
+            "stage": "decoder.upsamples.5",
+            "w": 192
+          },
+          {
+            "channels": 384,
+            "h": 240,
+            "observed_peak_bytes": 109477888,
+            "seconds": 0.092554708,
+            "stage": "decoder.upsamples.6",
+            "w": 192
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 109477888,
+            "seconds": 0.06266125,
+            "stage": "decoder.upsamples.7",
+            "w": 384
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.080278542,
+            "stage": "decoder.upsamples.8",
+            "w": 384
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.079807334,
+            "stage": "decoder.upsamples.9",
+            "w": 384
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.079928875,
+            "stage": "decoder.upsamples.10",
+            "w": 384
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.082457458,
+            "stage": "decoder.upsamples.11",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.109487375,
+            "stage": "decoder.upsamples.12",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.108999125,
+            "stage": "decoder.upsamples.13",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.10851975,
+            "stage": "decoder.upsamples.14",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.007716709,
+            "stage": "head.norm",
+            "w": 768
+          },
+          {
+            "channels": 3,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.019838667,
+            "stage": "head.conv",
+            "w": 768
+          }
+        ],
+        "width": 768
+      },
+      "image": "../examples/mlp-16.png",
+      "png_sha256": "5575a467b7ae3fe4de43c3108179d655a91309a086097ddfe44bdd32bbb05688",
+      "latent_sha256": "fc59920bbf11efabe4d729c6ede664916e4ced01ed256dd04ba9fd0794fc8545",
+      "rgb_mae": 0.0,
+      "latent_relative_rmse": 0.0
+    },
+    {
+      "block_chunk": 2,
+      "context_tokens": 512,
+      "denoise_seconds": 15.7600255,
+      "fused_gelu": false,
+      "height": 960,
+      "kv_cache": {
+        "enabled": true,
+        "logical_tokens": 512,
+        "replaced_weight_bytes": 234888192,
+        "stored_cache_bytes": 29360128,
+        "stored_tokens": 128
+      },
+      "memory": {
+        "peak_physical_footprint_bytes": 2960050792,
+        "peak_rss_bytes": 5748572160
+      },
+      "mlp_bits": 8,
+      "mlp_rows": 2880,
+      "mlp_workspace_bytes": 47185920,
+      "noise_source": "native splitmix64 box-muller",
+      "observed_metal_allocated_bytes": 2943467520,
+      "seed": 42117,
+      "self_attention_pv": "fp32",
+      "setup_seconds": 1.278787417,
+      "steps": 8,
+      "trace": [
+        {
+          "latent_rms": 0.9558592880628948,
+          "metal_allocated_bytes": 2943467520,
+          "seconds": 1.961214291,
+          "sigma": 1.0,
+          "step": 1
+        },
+        {
+          "latent_rms": 0.9042927689260509,
+          "metal_allocated_bytes": 2943467520,
+          "seconds": 1.9478277080000002,
+          "sigma": 0.9545454382896423,
+          "step": 2
+        },
+        {
+          "latent_rms": 0.8435321541501386,
+          "metal_allocated_bytes": 2943467520,
+          "seconds": 1.947594333,
+          "sigma": 0.8999999761581421,
+          "step": 3
+        },
+        {
+          "latent_rms": 0.7721346783727848,
+          "metal_allocated_bytes": 2943467520,
+          "seconds": 1.9468655,
+          "sigma": 0.8333333134651184,
+          "step": 4
+        },
+        {
+          "latent_rms": 0.6898574416902505,
+          "metal_allocated_bytes": 2943467520,
+          "seconds": 1.9551482500000001,
+          "sigma": 0.75,
+          "step": 5
+        },
+        {
+          "latent_rms": 0.6041583960143972,
+          "metal_allocated_bytes": 2943467520,
+          "seconds": 1.9765380000000001,
+          "sigma": 0.6428571343421936,
+          "step": 6
+        },
+        {
+          "latent_rms": 0.551676516709048,
+          "metal_allocated_bytes": 2943467520,
+          "seconds": 1.946837167,
+          "sigma": 0.5,
+          "step": 7
+        },
+        {
+          "latent_rms": 0.6480393449813348,
+          "metal_allocated_bytes": 2943467520,
+          "seconds": 2.076338666,
+          "sigma": 0.30000001192092896,
+          "step": 8
+        }
+      ],
+      "width": 768,
+      "vae": {
+        "decode_and_save_seconds": 2.007290333,
+        "height": 960,
+        "memory": {
+          "peak_physical_footprint_bytes": 597836568,
+          "peak_rss_bytes": 187482112
+        },
+        "observed_metal_peak_bytes": 425508864,
+        "png_bytes": 1127230,
+        "precision": "FP16 storage / FP32 accumulation",
+        "setup_seconds": 0.0259025,
+        "trace": [
+          {
+            "channels": 16,
+            "h": 120,
+            "observed_peak_bytes": 1409024,
+            "seconds": 0.001628083,
+            "stage": "post_quant",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 9994240,
+            "seconds": 0.001186792,
+            "stage": "input",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 29851648,
+            "seconds": 0.027987625,
+            "stage": "middle.0",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.421344084,
+            "stage": "middle.1",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.031360958,
+            "stage": "middle.2",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.032767125,
+            "stage": "decoder.upsamples.0",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.027980834,
+            "stage": "decoder.upsamples.1",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.03005775,
+            "stage": "decoder.upsamples.2",
+            "w": 96
+          },
+          {
+            "channels": 192,
+            "h": 240,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.01979025,
+            "stage": "decoder.upsamples.3",
+            "w": 192
+          },
+          {
+            "channels": 384,
+            "h": 240,
+            "observed_peak_bytes": 91783168,
+            "seconds": 0.094204666,
+            "stage": "decoder.upsamples.4",
+            "w": 192
+          },
+          {
+            "channels": 384,
+            "h": 240,
+            "observed_peak_bytes": 109477888,
+            "seconds": 0.105837084,
+            "stage": "decoder.upsamples.5",
+            "w": 192
+          },
+          {
+            "channels": 384,
+            "h": 240,
+            "observed_peak_bytes": 109477888,
+            "seconds": 0.097629958,
+            "stage": "decoder.upsamples.6",
+            "w": 192
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 109477888,
+            "seconds": 0.072174917,
+            "stage": "decoder.upsamples.7",
+            "w": 384
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.095275041,
+            "stage": "decoder.upsamples.8",
+            "w": 384
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.096419958,
+            "stage": "decoder.upsamples.9",
+            "w": 384
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.096256833,
+            "stage": "decoder.upsamples.10",
+            "w": 384
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.116331875,
+            "stage": "decoder.upsamples.11",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.150913916,
+            "stage": "decoder.upsamples.12",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.150715167,
+            "stage": "decoder.upsamples.13",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.139879,
+            "stage": "decoder.upsamples.14",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.010206583,
+            "stage": "head.norm",
+            "w": 768
+          },
+          {
+            "channels": 3,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.026276875,
+            "stage": "head.conv",
+            "w": 768
+          }
+        ],
+        "width": 768
+      },
+      "image": "../examples/mlp-8.png",
+      "png_sha256": "514bd205dbcb2edac2fe404ce9812bec2111436398f493920e7297d632664854",
+      "latent_sha256": "0effbd6af4ae9e7f58ed121d3464fd659fcc4f48e6acc41a79814590ba6813e7",
+      "rgb_mae": 5.4315924644470215,
+      "latent_relative_rmse": 0.13451211154460907
+    },
+    {
+      "block_chunk": 2,
+      "context_tokens": 512,
+      "denoise_seconds": 25.306867375,
+      "fused_gelu": false,
+      "height": 960,
+      "kv_cache": {
+        "enabled": true,
+        "logical_tokens": 512,
+        "replaced_weight_bytes": 234888192,
+        "stored_cache_bytes": 29360128,
+        "stored_tokens": 128
+      },
+      "memory": {
+        "peak_physical_footprint_bytes": 2581350776,
+        "peak_rss_bytes": 5747621888
+      },
+      "mlp_bits": 4,
+      "mlp_int4_protected_blocks": [
+        0,
+        1,
+        26,
+        27
+      ],
+      "mlp_rows": 2880,
+      "mlp_workspace_bytes": 47185920,
+      "noise_source": "native splitmix64 box-muller",
+      "observed_metal_allocated_bytes": 2565980160,
+      "seed": 42117,
+      "self_attention_pv": "fp32",
+      "setup_seconds": 1.930359083,
+      "steps": 8,
+      "trace": [
+        {
+          "latent_rms": 0.9556526706010052,
+          "metal_allocated_bytes": 2565980160,
+          "seconds": 2.955781834,
+          "sigma": 1.0,
+          "step": 1
+        },
+        {
+          "latent_rms": 0.9039410202239373,
+          "metal_allocated_bytes": 2565980160,
+          "seconds": 2.727204708,
+          "sigma": 0.9545454382896423,
+          "step": 2
+        },
+        {
+          "latent_rms": 0.8431052183656508,
+          "metal_allocated_bytes": 2565980160,
+          "seconds": 2.604398375,
+          "sigma": 0.8999999761581421,
+          "step": 3
+        },
+        {
+          "latent_rms": 0.7717014967883185,
+          "metal_allocated_bytes": 2565980160,
+          "seconds": 3.153627334,
+          "sigma": 0.8333333134651184,
+          "step": 4
+        },
+        {
+          "latent_rms": 0.6898258055060782,
+          "metal_allocated_bytes": 2565980160,
+          "seconds": 3.2725705,
+          "sigma": 0.75,
+          "step": 5
+        },
+        {
+          "latent_rms": 0.6053018991680872,
+          "metal_allocated_bytes": 2565980160,
+          "seconds": 3.358677333,
+          "sigma": 0.6428571343421936,
+          "step": 6
+        },
+        {
+          "latent_rms": 0.5557547746670289,
+          "metal_allocated_bytes": 2565980160,
+          "seconds": 3.406248166,
+          "sigma": 0.5,
+          "step": 7
+        },
+        {
+          "latent_rms": 0.6545375732660083,
+          "metal_allocated_bytes": 2565980160,
+          "seconds": 3.825235125,
+          "sigma": 0.30000001192092896,
+          "step": 8
+        }
+      ],
+      "width": 768,
+      "vae": {
+        "decode_and_save_seconds": 2.039965625,
+        "height": 960,
+        "memory": {
+          "peak_physical_footprint_bytes": 596411136,
+          "peak_rss_bytes": 186056704
+        },
+        "observed_metal_peak_bytes": 425508864,
+        "png_bytes": 1150722,
+        "precision": "FP16 storage / FP32 accumulation",
+        "setup_seconds": 0.02914975,
+        "trace": [
+          {
+            "channels": 16,
+            "h": 120,
+            "observed_peak_bytes": 1409024,
+            "seconds": 0.002738042,
+            "stage": "post_quant",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 9994240,
+            "seconds": 0.003709084,
+            "stage": "input",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 29851648,
+            "seconds": 0.032202375,
+            "stage": "middle.0",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.429972791,
+            "stage": "middle.1",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.030463584,
+            "stage": "middle.2",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.028833209,
+            "stage": "decoder.upsamples.0",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.02942475,
+            "stage": "decoder.upsamples.1",
+            "w": 96
+          },
+          {
+            "channels": 384,
+            "h": 120,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.031395584,
+            "stage": "decoder.upsamples.2",
+            "w": 96
+          },
+          {
+            "channels": 192,
+            "h": 240,
+            "observed_peak_bytes": 71434240,
+            "seconds": 0.019490083,
+            "stage": "decoder.upsamples.3",
+            "w": 192
+          },
+          {
+            "channels": 384,
+            "h": 240,
+            "observed_peak_bytes": 91783168,
+            "seconds": 0.079955083,
+            "stage": "decoder.upsamples.4",
+            "w": 192
+          },
+          {
+            "channels": 384,
+            "h": 240,
+            "observed_peak_bytes": 109477888,
+            "seconds": 0.104811959,
+            "stage": "decoder.upsamples.5",
+            "w": 192
+          },
+          {
+            "channels": 384,
+            "h": 240,
+            "observed_peak_bytes": 109477888,
+            "seconds": 0.099433833,
+            "stage": "decoder.upsamples.6",
+            "w": 192
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 109477888,
+            "seconds": 0.07266775,
+            "stage": "decoder.upsamples.7",
+            "w": 384
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.096509625,
+            "stage": "decoder.upsamples.8",
+            "w": 384
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.102499333,
+            "stage": "decoder.upsamples.9",
+            "w": 384
+          },
+          {
+            "channels": 192,
+            "h": 480,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.09052725,
+            "stage": "decoder.upsamples.10",
+            "w": 384
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 213663744,
+            "seconds": 0.108322458,
+            "stage": "decoder.upsamples.11",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.154057458,
+            "stage": "decoder.upsamples.12",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.150499333,
+            "stage": "decoder.upsamples.13",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.160446708,
+            "stage": "decoder.upsamples.14",
+            "w": 768
+          },
+          {
+            "channels": 96,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.014785333,
+            "stage": "head.norm",
+            "w": 768
+          },
+          {
+            "channels": 3,
+            "h": 960,
+            "observed_peak_bytes": 425508864,
+            "seconds": 0.028188083,
+            "stage": "head.conv",
+            "w": 768
+          }
+        ],
+        "width": 768
+      },
+      "image": "../examples/mlp-4.png",
+      "png_sha256": "6b9128e9b52b4b820899d35786ff2173f9dc512b0737566bccd9bc8f41522172",
+      "latent_sha256": "84dddeb1abf47d1b193a445e68387906ae74900ee0c83983d9025279bdcf5209",
+      "rgb_mae": 23.281509399414062,
+      "latent_relative_rmse": 0.41674935817718506
+    }
+  ],
+  "method": "Identical text context and initial noise; different MLP precisions. Single runs, system load not controlled."
+}

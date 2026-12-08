@@ -22,6 +22,8 @@
 
 ![Measured generation time before and after exact optimizations](assets/time.svg)
 
+![DiT memory at different MLP precisions](assets/mlp-memory.svg)
+
 [Measurements and methodology](benchmarks/README.md)
 
 ## Native inference

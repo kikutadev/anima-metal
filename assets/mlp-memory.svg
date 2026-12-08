@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 348" role="img" aria-label="DiT memory by MLP precision">
+<rect width="960" height="348" rx="16" fill="#101b29"/>
+<g font-family="system-ui, -apple-system, sans-serif" fill="#f0f4f8">
+<text x="28" y="42" font-size="27" font-weight="700">DiT memory by MLP precision</text>
+<text x="28" y="72" font-size="17" fill="#bdcddd">768 × 960 · Turbo v1.2 · 8 steps · M1 Max</text>
+<text x="28" y="129" font-size="21">16-bit</text>
+<rect x="250" y="103" width="530" height="38" rx="5" fill="#29384a"/>
+<rect x="250" y="103" width="530.00" height="38" rx="5" fill="#8295ad"/>
+<text x="930" y="130" text-anchor="end" font-size="23" font-weight="700">3.60 GiB</text>
+<text x="28" y="191" font-size="21">8-bit</text>
+<rect x="250" y="165" width="530" height="38" rx="5" fill="#29384a"/>
+<rect x="250" y="165" width="405.32" height="38" rx="5" fill="#55c8b3"/>
+<text x="930" y="192" text-anchor="end" font-size="23" font-weight="700">2.76 GiB</text>
+<text x="28" y="253" font-size="21">Selective 4-bit</text>
+<rect x="250" y="227" width="530" height="38" rx="5" fill="#29384a"/>
+<rect x="250" y="227" width="353.46" height="38" rx="5" fill="#e5ad65"/>
+<text x="930" y="254" text-anchor="end" font-size="23" font-weight="700">2.40 GiB</text>
+<text x="28" y="314" font-size="17" fill="#bdcddd">Lower memory changes image detail; 4-bit is slower.</text>
+</g></svg>

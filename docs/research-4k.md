@@ -10,6 +10,6 @@
 
 ![Progressive 4K research output](../examples/4k-research.jpg)
 
-[Fixed-grid failure](../examples/fullbody-fixed4k-failure.jpg) · [Fixed-grid position-scale comparison](../examples/4k-position-comparison.jpg) · [Measurements](../benchmarks/README.md)
+[Fixed-grid failure](../examples/fullbody-fixed4k-failure.jpg) · [Fixed-grid position-scale comparison](../examples/4k-position-comparison.jpg) · [Dense report](../benchmarks/fixed4k-dense.json) · [Position control report](../benchmarks/fixed4k-position768.json) · [Progressive report](../benchmarks/progressive4k.json)
 
 Future research: preserve global anatomy and fine detail at a fixed grid; isolate position encoding and attention concentration; compare against dense attention; optimize after quality is established. Progressive expansion is a separate comparison path.

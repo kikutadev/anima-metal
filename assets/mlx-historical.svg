@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-label="Historical DiT timing comparison">
+<rect width="960" height="400" rx="16" fill="#101b29"/>
+<g font-family="system-ui, -apple-system, sans-serif" fill="#f0f4f8">
+<text x="28" y="43" font-size="28" font-weight="700">Historical DiT time</text>
+<text x="28" y="73" font-size="18" fill="#bdcddd">Initial Rust implementation vs MLX · M1 Max · 8 steps</text>
+<rect x="28" y="92" width="20" height="20" fill="#8295ad"/><text x="57" y="108" font-size="18">Rust (initial)</text>
+<rect x="220" y="92" width="20" height="20" fill="#55c8b3"/><text x="249" y="108" font-size="18">MLX</text>
+<text x="28" y="159" font-size="21">512 × 640</text>
+<rect x="245" y="131" width="348.19" height="25" rx="3" fill="#8295ad"/>
+<text x="930" y="151" text-anchor="end" font-size="20" font-weight="600">21.21 s</text>
+<rect x="245" y="161" width="75.35" height="25" rx="3" fill="#55c8b3"/>
+<text x="930" y="181" text-anchor="end" font-size="20" font-weight="600">4.59 s</text>
+<text x="28" y="239" font-size="21">768 × 960</text>
+<rect x="245" y="211" width="412.29" height="25" rx="3" fill="#8295ad"/>
+<text x="930" y="231" text-anchor="end" font-size="20" font-weight="600">25.11 s</text>
+<rect x="245" y="241" width="187.45" height="25" rx="3" fill="#55c8b3"/>
+<text x="930" y="261" text-anchor="end" font-size="20" font-weight="600">11.42 s</text>
+<text x="28" y="319" font-size="21">1024 × 1280</text>
+<rect x="245" y="291" width="540.00" height="25" rx="3" fill="#8295ad"/>
+<text x="930" y="311" text-anchor="end" font-size="20" font-weight="600">32.89 s</text>
+<rect x="245" y="321" width="373.29" height="25" rx="3" fill="#55c8b3"/>
+<text x="930" y="341" text-anchor="end" font-size="20" font-weight="600">22.73 s</text>
+<text x="28" y="374" font-size="17" fill="#bdcddd">Fixed context and noise · Predates later Metal optimizations</text></g></svg>
