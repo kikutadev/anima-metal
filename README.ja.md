@@ -2,7 +2,7 @@
 
 **Apple Silicon向けのAnima推論エンジン。Rustと独自Metalカーネルで動作します。**
 
-[English](README.md) · [使い方](#使い方) · [ベンチマーク](benchmarks/README.md) · [4K研究](docs/research-4k.md)
+[English](README.md) · [使い方](#使い方) · [ベンチマーク](benchmarks/README.md)
 
 <p align="center">
   <a href="examples/garden.png"><img src="examples/garden.png" width="48%" alt="月夜の庭園"></a>
@@ -50,12 +50,6 @@ target/release/anima-metal generate \
 ```
 
 [CLIオプションと連続生成](docs/usage.ja.md) · [ロードマップ](docs/ROADMAP.md)
-
-## 4K研究
-
-<a href="docs/research-4k.md"><img src="examples/4k-research.jpg" width="55%" alt="段階生成による2304×4096の研究画像"></a>
-
-2304×4096の段階生成は83.76秒、5.10 GiBで完走しました。固定解像度の直接4K生成では人体や細部の安定化が課題です。[研究結果](docs/research-4k.md)。
 
 ## 出典
 

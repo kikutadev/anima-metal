@@ -2,7 +2,7 @@
 
 **Anima on Apple Silicon. Native Rust, hand-written Metal.**
 
-[日本語](README.ja.md) · [Quick start](#quick-start) · [Benchmarks](benchmarks/README.md) · [4K research](docs/research-4k.md)
+[日本語](README.ja.md) · [Quick start](#quick-start) · [Benchmarks](benchmarks/README.md)
 
 <p align="center">
   <a href="examples/garden.png"><img src="examples/garden.png" width="48%" alt="Moonlit garden portrait"></a>
@@ -50,12 +50,6 @@ target/release/anima-metal generate \
 ```
 
 [CLI options and batch generation](docs/usage.md) · [Roadmap](docs/ROADMAP.md)
-
-## 4K research
-
-<a href="docs/research-4k.md"><img src="examples/4k-research.jpg" width="55%" alt="Experimental progressive 2304 × 4096 artwork"></a>
-
-Progressive 2304 × 4096: 83.76 s, 5.10 GiB. Fixed-grid 4K remains experimental; anatomy and fine detail are unresolved. [Research results](docs/research-4k.md).
 
 ## Attribution
 

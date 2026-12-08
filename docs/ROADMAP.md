@@ -1,6 +1,6 @@
 # Roadmap
 
 - Maintain one standalone Rust/Metal engine and validate the documented CLI from a clean checkout.
-- Compare the current engine with MLX using identical checkpoints, prompts, initial noise and measurement definitions. Report both speed and memory, including unfavorable results.
+- Benchmark current Rust/Metal and MLX (MFlux reference) with the same Turbo v1.2 checkpoint, BF16 text context, FP32 initial noise, Euler schedule and resolution. Alternate repeated runs under one GPU lease, capture DiT wall time and macOS peak physical footprint with the same OS API, and decode using a common VAE for quality comparison. Publish raw results and readable charts.
 - Publish source after licensing and distribution review.
-- Keep native 4K, RoPE, sparse attention and high-resolution VAE as research topics. See [4K research](research-4k.md).
+- Research: [native 4K generation](research-4k.md).
