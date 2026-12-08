@@ -1,6 +1,6 @@
 # Anima Metal
 
-**Anima on Apple Silicon. Native Rust, hand-written Metal.**
+**Memory-efficient Anima inference for Apple Silicon.**
 
 [日本語](README.ja.md) · [Quick start](#quick-start) · [Benchmarks](benchmarks/README.md)
 
@@ -13,8 +13,6 @@
   <a href="examples/astronomer.png"><img src="examples/astronomer.png" width="48%" alt="Astronomer, 2048 × 2048"></a>
   <a href="examples/botanical.png"><img src="examples/botanical.png" width="48%" alt="Botanical alchemist, 2048 × 2048"></a>
 </p>
-
-<p align="center"><b>Astronomer · 2048 × 2048 · 3.94 GiB peak physical footprint</b><br>Turbo v1.2, 8 steps, M1 Max · <a href="benchmarks/astronomer-2k.json">measured run</a></p>
 
 ## Performance
 

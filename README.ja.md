@@ -1,6 +1,6 @@
 # Anima Metal
 
-**Apple Silicon向けのAnima推論エンジン。Rustと独自Metalカーネルで動作します。**
+**Apple Silicon向けの省メモリなAnima推論エンジンです。**
 
 [English](README.md) · [使い方](#使い方) · [ベンチマーク](benchmarks/README.md)
 
@@ -13,8 +13,6 @@
   <a href="examples/astronomer.png"><img src="examples/astronomer.png" width="48%" alt="天文学者、2048×2048"></a>
   <a href="examples/botanical.png"><img src="examples/botanical.png" width="48%" alt="植物の錬金術師、2048×2048"></a>
 </p>
-
-<p align="center"><b>天文学者 · 2048 × 2048 · ピーク物理メモリ3.94 GiB</b><br>Turbo v1.2、8step、M1 Max · <a href="benchmarks/astronomer-2k.json">実測データ</a></p>
 
 ## 性能
 
