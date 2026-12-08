@@ -16,13 +16,9 @@
 
 ## 性能
 
-![Anima Metalと標準MFlux / MLXのメモリ・生成時間比較](assets/stock-mlx.svg)
+![標準MFlux / MLXとの生成時間・ピークメモリ比較](assets/stock-quant.svg)
 
-[標準CLIの計測条件](benchmarks/README.md#stock-mflux--mlx)
-
-![共通入力・MLP精度でのDiT比較](assets/controlled-precision.svg)
-
-[DiT比較の計測条件と生成画像](benchmarks/README.md#controlled-dit-comparison)
+[計測条件・2Kの結果・生成画像](benchmarks/README.md)
 
 ## 主な機能
 

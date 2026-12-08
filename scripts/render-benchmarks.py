@@ -93,21 +93,25 @@ stock_chart()
 
 def quant_chart():
     runs=read('stock-native-v11')['runs']
-    rows=[]
-    for backend,label in [('mlx','MLX'),('rust','Anima Metal')]:
-        for bits in (16,8,4):
+    a=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 346" role="img" aria-label="Generation time and peak physical memory for Anima Metal and stock MLX">',
+       '<rect width="960" height="346" rx="12" fill="#101c2a"/>',
+       '<g font-family="system-ui,sans-serif" fill="#f5f7fa">',
+       '<text x="24" y="34" font-size="18" fill="#b8c8d9">M1 Max · 1024 × 1280 · Turbo v1.1 · 8 steps</text>',
+       '<rect x="24" y="48" width="13" height="13" rx="2" fill="#43b79c"/><text x="45" y="60" font-size="17">Anima Metal</text>',
+       '<rect x="200" y="48" width="13" height="13" rx="2" fill="#8998aa"/><text x="221" y="60" font-size="17">MLX (stock)</text>',
+       '<text x="168" y="90" font-size="19" font-weight="600">Peak memory (GiB)</text>',
+       '<text x="558" y="90" font-size="19" font-weight="600">Generation time (s)</text>']
+    for i,bits in enumerate((16,8,4)):
+        y=106+i*67
+        label='Dense' if bits==16 else f'{bits}-bit'
+        a.append(f'<text x="24" y="{y+27}" font-size="19" font-weight="600">{label}</text>')
+        for j,(backend,color) in enumerate((('rust','#43b79c'),('mlx','#8998aa'))):
             r=next(r for r in runs if r['backend']==backend and r['bits']==bits)
-            precision=('BF16' if backend=='mlx' else 'Dense') if bits==16 else (f'Q{bits}' if backend=='mlx' else f'MLP INT{bits}')
-            rows.append((f'{label} {precision}',r['peak_physical_footprint_bytes']/2**30,r['wall_seconds'],backend))
-    a=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="Dense and quantized Anima inference comparison">','<rect width="960" height="440" rx="16" fill="#101c2a"/>','<g font-family="system-ui,sans-serif" fill="#f5f7fa">','<text x="28" y="40" font-size="26" font-weight="700">Dense and quantized inference</text>','<text x="28" y="68" font-size="16" fill="#b8c8d9">1024 × 1280 · Turbo v1.1 · 8 steps · M1 Max</text>','<text x="260" y="111" font-size="19" font-weight="600">Peak memory (GiB)</text>','<text x="610" y="111" font-size="19" font-weight="600">Wall time (s)</text>']
-    for i,(name,mem,secs,backend) in enumerate(rows):
-        y=134+i*42+(12 if i>=3 else 0)
-        color='#8998aa' if backend=='mlx' else '#43b79c'
-        a.append(f'<text x="28" y="{y+18}" font-size="17">{name}</text>')
-        for x,v,maxval in ((260,mem,25),(610,secs,95)):
-            a.append(f'<rect x="{x}" y="{y}" width="{v/maxval*245:.2f}" height="24" rx="4" fill="{color}"/>')
-            a.append(f'<text x="{x+310}" y="{y+18}" text-anchor="end" font-size="17">{v:.2f}</text>')
-    a.append('<text x="28" y="422" font-size="15" fill="#b8c8d9">Stock MLX · same native preset · single runs · quantization scopes differ</text></g></svg>')
+            yy=y+j*26
+            for x,v,maxval in ((168,r['peak_physical_footprint_bytes']/2**30,25),(558,r['wall_seconds'],70)):
+                a.append(f'<rect x="{x}" y="{yy}" width="{v/maxval*275:.2f}" height="20" rx="3" fill="{color}"/>')
+                a.append(f'<text x="{x+362}" y="{yy+16}" text-anchor="end" font-size="18">{v:.2f}</text>')
+    a.append('<text x="24" y="326" font-size="15" fill="#b8c8d9">One run per configuration · different quantization coverage · includes loading and PNG save</text></g></svg>')
     (ROOT/'assets'/'stock-quant.svg').write_text('\n'.join(a)+'\n')
 quant_chart()
 

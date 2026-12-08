@@ -16,13 +16,9 @@
 
 ## Performance
 
-![Anima Metal vs standard MFlux / MLX: memory and generation time](assets/stock-mlx.svg)
+![Generation time and peak memory vs stock MFlux / MLX](assets/stock-quant.svg)
 
-[Stock CLI conditions](benchmarks/README.md#stock-mflux--mlx)
-
-![Controlled DiT comparison: matched inputs and MLP precision](assets/controlled-precision.svg)
-
-[Controlled DiT conditions and images](benchmarks/README.md#controlled-dit-comparison)
+[Measurement conditions, 2K results and generated images](benchmarks/README.md)
 
 ## Native inference
 
