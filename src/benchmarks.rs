@@ -399,7 +399,7 @@ pub(crate) fn quant_projection_bench(args: &[String]) -> Result<()> {
     options.large_tiles = true;
     options.reuse_encoder = true;
     options.mlp_wide = false;
-    let g = Gpu::with_options("dit", options)?;
+    let g = Gpu::with_options("quant-projection-bench", options)?;
     let map = unsafe { Mmap::map(&fs::File::open(&args[0])?)? };
     let weights = Weights {
         st: SafeTensors::deserialize(&map)?,
@@ -438,14 +438,14 @@ pub(crate) fn quant_projection_bench(args: &[String]) -> Result<()> {
                 (true, false) => "gemm_half_residual",
                 (true, true) => "gemm_half_residual_large",
             };
-            let mut times = vec![vec![]; 9];
+            let mut times = vec![vec![]; 17];
             let mut reference: [Option<Vec<u16>>; 2] = [None, None];
-            for round in 0..6 {
-                for offset in 0..9 {
-                    let variant = (round + offset) % 9;
+            for round in 0..8 {
+                for offset in 0..17 {
+                    let variant = (round * 5 + offset) % 17;
                     let weight_idx = if variant == 0 {
                         0
-                    } else if matches!(variant, 1 | 2 | 5 | 6) {
+                    } else if matches!(variant, 1 | 2 | 5 | 6 | 9 | 11 | 13 | 15) {
                         1
                     } else {
                         2
@@ -476,22 +476,52 @@ pub(crate) fn quant_projection_bench(args: &[String]) -> Result<()> {
                                 } => (packed, scales, offsets, 4),
                                 _ => unreachable!(),
                             };
+                            let half = variant >= 9;
+                            let pipe = match variant {
+                                11 | 12 => Some("ping16"),
+                                13 | 14 => Some("ping32"),
+                                15 | 16 => Some("matrix"),
+                                _ => None,
+                            };
                             let wide = variant == 6 || variant == 8;
                             let kernel = format!(
                                 "gemm_i{bits}_{}_{}",
                                 if residual { "residual" } else { "gelu" },
-                                if wide { "wide" } else { "k64" }
+                                if let Some(kind) = pipe {
+                                    match (kind, large) {
+                                        ("ping16", true) => "ping16_large",
+                                        ("ping16", false) => "ping16",
+                                        ("ping32", true) => "ping32_large",
+                                        ("ping32", false) => "ping32",
+                                        (_, true) => "matrix_large",
+                                        (_, false) => "matrix",
+                                    }
+                                } else if half {
+                                    if large {
+                                        "half_large"
+                                    } else {
+                                        "half"
+                                    }
+                                } else if wide {
+                                    "wide"
+                                } else {
+                                    "k64"
+                                }
                             );
                             g.dispatch(
                                 c,
                                 &kernel,
                                 &[&x, packed, &output, scales, offsets, ep],
                                 &[&shape],
-                                size(
-                                    n.div_ceil(if wide { 128 } else { 64 }),
-                                    m.div_ceil(if wide { 64 } else { 128 }),
-                                ),
-                                256,
+                                if half {
+                                    grid
+                                } else {
+                                    size(
+                                        n.div_ceil(if wide { 128 } else { 64 }),
+                                        m.div_ceil(if wide { 64 } else { 128 }),
+                                    )
+                                },
+                                if half { threads } else { 256 },
                                 true,
                             );
                         } else {
@@ -514,7 +544,9 @@ pub(crate) fn quant_projection_bench(args: &[String]) -> Result<()> {
                                 true,
                             );
                         }
-                        g.finish(c)
+                        let before = g.gpu_ms.get();
+                        g.finish(c)?;
+                        Ok(g.gpu_ms.get() - before)
                     })?;
                     if round > 0 {
                         times[variant].push(ms);
@@ -545,12 +577,20 @@ pub(crate) fn quant_projection_bench(args: &[String]) -> Result<()> {
                 "i8_wide",
                 "i4_k64",
                 "i4_wide",
+                "i8_half",
+                "i4_half",
+                "i8_ping16",
+                "i4_ping16",
+                "i8_ping32",
+                "i4_ping32",
+                "i8_matrix",
+                "i4_matrix",
             ]
             .iter()
             .zip(times.iter_mut())
             .map(|(name, t)| {
                 t.sort_by(f64::total_cmp);
-                json!({"variant":name,"median_ms":t[2],"samples_ms":t})
+                json!({"variant":name,"median_ms":t[t.len()/2],"samples_ms":t})
             })
             .collect();
             let row = json!({"projection":name,"m":m,"n":n,"k":k,"staged_exact":true,"scratch_bytes":MLP*D*2,"variants":variants});

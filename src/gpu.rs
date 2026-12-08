@@ -1,5 +1,73 @@
 use super::*;
 
+// Every possible BF16 bit pattern maps to exactly one half word. Reuse a
+// compact table rather than converting billions of checkpoint scalars.
+fn convert_bf16_to_fp16(source: &[u8], dest: &mut [u16]) {
+    static TABLE: std::sync::OnceLock<Box<[u16]>> = std::sync::OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        (0..=u16::MAX)
+            .map(|v| f16::from_f32(bf16::from_bits(v).to_f32()).to_bits())
+            .collect::<Vec<_>>()
+            .into_boxed_slice()
+    });
+    assert_eq!(source.len(), dest.len() * 2);
+    for (v, b) in dest.iter_mut().zip(source.chunks_exact(2)) {
+        *v = table[u16::from_le_bytes([b[0], b[1]]) as usize];
+    }
+}
+#[cfg(test)]
+mod weight_conversion_tests {
+    use super::*;
+    #[test]
+    fn exact_bf16_checkpoint_conversion() {
+        let src: Vec<u16> = (0..=u16::MAX).collect();
+        let mut out = vec![0; src.len()];
+        convert_bf16_to_fp16(bytes(&src), &mut out);
+        assert_eq!(
+            out,
+            src.iter()
+                .map(|&v| f16::from_f32(bf16::from_bits(v).to_f32()).to_bits())
+                .collect::<Vec<_>>()
+        );
+    }
+    #[test]
+    fn checkpoint_conversion_timing() {
+        let src: Vec<u16> = (0..16_777_216usize)
+            .map(|i| {
+                let v = ((i.wrapping_mul(2654435761) >> 16) & 65535) as f32 / 65535.0 - 0.5;
+                bf16::from_f32(v * 0.1).to_bits()
+            })
+            .collect();
+        let mut a = vec![0; src.len()];
+        let mut b = vec![0; src.len()];
+        convert_bf16_to_fp16(bytes(&src), &mut b);
+        let mut old = vec![];
+        let mut new = vec![];
+        for i in 0..8 {
+            for j in 0..2 {
+                let t = Instant::now();
+                if (i + j) % 2 == 0 {
+                    for (v, w) in a.iter_mut().zip(src.iter()) {
+                        *v = f16::from_f32(bf16::from_bits(*w).to_f32()).to_bits();
+                    }
+                    old.push(t.elapsed().as_secs_f64() * 1000.);
+                } else {
+                    convert_bf16_to_fp16(bytes(&src), &mut b);
+                    new.push(t.elapsed().as_secs_f64() * 1000.);
+                }
+                std::hint::black_box((&a, &b));
+            }
+        }
+        assert_eq!(a, b);
+        old.sort_by(f64::total_cmp);
+        new.sort_by(f64::total_cmp);
+        eprintln!(
+            "32 MiB conversion, scalar median {:.3} ms, LUT median {:.3} ms; exact",
+            old[4], new[4]
+        );
+    }
+}
+
 pub(crate) struct NegativeKv {
     pub(crate) k: Buffer,
     pub(crate) v: Buffer,
@@ -128,7 +196,11 @@ impl Gpu {
             )
         };
         let source = if stage == "all" {
-            format!("#define ANIMA_TILE_BENCH_ONLY 1\n{source}")
+            format!(
+                "#define ANIMA_TILE_BENCH_ONLY 1\n#define ANIMA_QUANT_PROJECTION_BENCH 1\n{source}"
+            )
+        } else if stage == "quant-projection-bench" {
+            format!("#define ANIMA_QUANT_PROJECTION_BENCH 1\n{source}")
         } else if stage == "sparse-bench" {
             format!("#define ANIMA_SPARSE_EXEC_BENCH 1\n{source}")
         } else {
@@ -255,6 +327,38 @@ impl Gpu {
             "gemm_i4_gelu_wide",
             "gemm_i4_residual_k64",
             "gemm_i4_residual_wide",
+            "gemm_i8_gelu_half",
+            "gemm_i8_gelu_half_large",
+            "gemm_i8_residual_half",
+            "gemm_i8_residual_half_large",
+            "gemm_i4_gelu_half",
+            "gemm_i4_gelu_half_large",
+            "gemm_i4_residual_half",
+            "gemm_i4_residual_half_large",
+            "gemm_i8_gelu_ping16",
+            "gemm_i8_gelu_ping16_large",
+            "gemm_i8_gelu_ping32",
+            "gemm_i8_gelu_ping32_large",
+            "gemm_i8_gelu_matrix",
+            "gemm_i8_gelu_matrix_large",
+            "gemm_i8_residual_ping16",
+            "gemm_i8_residual_ping16_large",
+            "gemm_i8_residual_ping32",
+            "gemm_i8_residual_ping32_large",
+            "gemm_i8_residual_matrix",
+            "gemm_i8_residual_matrix_large",
+            "gemm_i4_gelu_ping16",
+            "gemm_i4_gelu_ping16_large",
+            "gemm_i4_gelu_ping32",
+            "gemm_i4_gelu_ping32_large",
+            "gemm_i4_gelu_matrix",
+            "gemm_i4_gelu_matrix_large",
+            "gemm_i4_residual_ping16",
+            "gemm_i4_residual_ping16_large",
+            "gemm_i4_residual_ping32",
+            "gemm_i4_residual_ping32_large",
+            "gemm_i4_residual_matrix",
+            "gemm_i4_residual_matrix_large",
             "unpack_i4",
             "unpack_i8",
             "quantize_i4",
@@ -335,8 +439,29 @@ impl Gpu {
                             _ => true,
                         }
                 }
+                "quant-projection-bench" => {
+                    name.starts_with("gemm_i")
+                        || name.starts_with("unpack_i")
+                        || name.starts_with("quantize_i")
+                        || matches!(
+                            name,
+                            "gemm_half_gelu"
+                                | "gemm_half_gelu_large"
+                                | "gemm_half_residual"
+                                | "gemm_half_residual_large"
+                        )
+                }
                 "dit" => {
                     !experimental_sparse
+                        && !(name.starts_with("gemm_i")
+                            && (name.contains("_half")
+                                || name.contains("_ping")
+                                || name.contains("_matrix")
+                                || name.contains("_k64")
+                                || (name.contains("_wide")
+                                    && (name.contains("_gelu") || name.contains("_residual"))))
+                            && !(options.quant_adaptive
+                                && matches!(name, "gemm_i8_gelu_k64" | "gemm_i8_residual_k64")))
                         && !matches!(
                             name,
                             "attention_direct_load" | "attention_skip_scale" | "attention_float_v"
@@ -452,10 +577,7 @@ impl Gpu {
         let dst = unsafe {
             std::slice::from_raw_parts_mut(out.contents().cast::<u16>(), source.len() / 2)
         };
-        for (v, b) in dst.iter_mut().zip(source.chunks_exact(2)) {
-            *v =
-                f16::from_f32(bf16::from_bits(u16::from_le_bytes([b[0], b[1]])).to_f32()).to_bits();
-        }
+        convert_bf16_to_fp16(source, dst);
         out
     }
     pub(crate) fn begin_pass(&self, cmd: &CommandBufferRef) {

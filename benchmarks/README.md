@@ -2,7 +2,11 @@
 
 Apple M1 Max, 32 GB. Generation time includes text, DiT, VAE and PNG saving; DiT and decoder comparisons are labeled separately. Memory uses the macOS lifetime peak physical footprint of each process; the full pipeline reports the largest phase. Historical timings were not load-controlled.
 
-## Controlled DiT comparison
+## Stock MFlux / MLX comparison (primary)
+
+[End-to-end results](#stock-mflux--mlx) use the unmodified standard MFlux CLI with its default compute and memory settings. Only the documented quantization option selects Q8/Q4. The controlled DiT study below is historical research, not the release baseline.
+
+## Controlled DiT comparison (research)
 
 ![DiT speed and memory with matched inputs and MLP precision](../assets/controlled-precision.svg)
 
@@ -21,7 +25,7 @@ M1 Max, Turbo v1.1, 1024×1280, 8 Euler steps. Identical checkpoint, initial FP3
 
 The common-input experiment also evaluated K=64 quantized tiling and one-projection FP16 staging. They produced bit-identical native latents and PNGs versus the existing quantized path, but increased DiT wall time (INT8: 34.32 → 35.22 s; INT4: 35.03 → 41.06 s). They remain opt-in research only; the default path is unchanged. The staging workspace is 32 MiB. The isolated projection benchmark uses real weights and five measured repeats; its apparent gains did not generalize to the full model.
 
-[Raw controlled report](controlled-precision-v11.json) · [Projection experiments](quant-projection-v11.json).
+[Raw controlled report](controlled-precision-v11.json) · [Projection experiments](quant-projection-v11.json) · [GPU-timestamp kernel sweep](quant-kernel-sweep-v11.json). The latter measures FP16 vector unpack, double-buffered tiles and hardware fragment loading against the existing kernels (seven repetitions after warmup). None is consistently faster across shapes; they are not enabled in production. The exact checkpoint BF16-to-FP16 lookup conversion reduced a synthetic 32 MiB conversion from 14.865 to 9.212 ms (median of eight; all 65,536 BF16 patterns verified). This is a loading microbenchmark, not an end-to-end improvement claim.
 
 To reproduce the controlled comparison, install MFlux 0.24.0 and MLX 0.32.4 and run:
 

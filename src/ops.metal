@@ -10,7 +10,7 @@ inline T decode(ushort x){if constexpr(B)return T(bf(x));else return T(as_type<h
 template<bool B>
 inline ushort encode(float x){if constexpr(B)return to_bf(x);else return as_type<ushort>(half(x));}
 
-template<typename T,bool B,bool Q=false,uint BK=32,bool Wide=false,bool Ping=false,bool Gelu=false,bool Q4=false,bool Residual=false,bool HeadMajor=false,uint SM=2,uint SN=2,uint RM=4,uint RN=4,bool MatrixLoad=false>
+template<typename T,bool B,bool Q=false,uint BK=32,bool Wide=false,bool Ping=false,bool Gelu=false,bool Q4=false,bool Residual=false,bool HeadMajor=false,uint SM=2,uint SN=2,uint RM=4,uint RN=4,bool MatrixLoad=false,bool HalfUnpack=false>
 inline void gemm_impl(device const ushort* a,device const ushort* b,device ushort* out,constant GemmShape& s,
  uint2 g,uint tid,uint sg,uint lane,threadgroup T* astorage,threadgroup T* bstorage,device const half* scales=nullptr,device const ushort* lut=nullptr,device const half* offsets=nullptr,device const ushort* mod=nullptr,device const uint* row_map=nullptr,device const uchar* reduction_mask=nullptr){
     constexpr uint BM=SM*RM*8,BN=SN*RN*8,LD=BK+8,THREADS=SM*SN*32;
@@ -48,11 +48,17 @@ inline void gemm_impl(device const ushort* a,device const ushort* b,device ushor
                             if constexpr(Q4){
                                 uint code=*reinterpret_cast<device const uint*>(reinterpret_cast<device const uchar*>(b)+(row*s.k+col)/2);
                                 float off=float(offsets[group]);
-                                lo=half4(float4(uint4(code,code>>4,code>>8,code>>12)&15u)*sc+off);
-                                hi=half4(float4(uint4(code>>16,code>>20,code>>24,code>>28)&15u)*sc+off);
+                                if constexpr(HalfUnpack){
+                                    lo=fma(half4(uint4(code,code>>4,code>>8,code>>12)&15u),half4(sc),half4(off));
+                                    hi=fma(half4(uint4(code>>16,code>>20,code>>24,code>>28)&15u),half4(sc),half4(off));
+                                }else{
+                                    lo=half4(float4(uint4(code,code>>4,code>>8,code>>12)&15u)*sc+off);
+                                    hi=half4(float4(uint4(code>>16,code>>20,code>>24,code>>28)&15u)*sc+off);
+                                }
                             } else {
                                 device const char4* ptr=reinterpret_cast<device const char4*>(reinterpret_cast<device const char*>(b)+row*s.k+col);
-                                lo=half4(float4(ptr[0])*sc);hi=half4(float4(ptr[1])*sc);
+                                if constexpr(HalfUnpack){lo=half4(ptr[0])*half(sc);hi=half4(ptr[1])*half(sc);}
+                                else {lo=half4(float4(ptr[0])*sc);hi=half4(float4(ptr[1])*sc);}
                             }
                         }
                         *reinterpret_cast<threadgroup half4*>(bv+r*LD+c)=lo;
@@ -401,6 +407,55 @@ QUANT_TILE(gemm_i4_gelu_wide,false,true,true,false,32,2,4)
 QUANT_TILE(gemm_i4_residual_k64,false,true,false,true,64,4,2)
 QUANT_TILE(gemm_i4_residual_wide,false,true,false,true,32,2,4)
 #undef QUANT_TILE
+#if defined(ANIMA_QUANT_PROJECTION_BENCH)
+// Avoid converting integer codes and FP16 scale to FP32 before multiplying.
+#define QUANT_HALF(NAME,Q,Q4,GELU,RES,SM) \
+kernel void NAME(device const ushort* a [[buffer(0)]],device const ushort* b [[buffer(1)]],device ushort* out [[buffer(2)]],device const half* scales [[buffer(3)]],device const half* offsets [[buffer(4)]],device const ushort* epilogue [[buffer(5)]],constant GemmShape& s [[buffer(6)]],uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+    threadgroup half av[SM*32*40],bv[64*40]; \
+    gemm_impl<half,false,Q,32,true,false,GELU,Q4,RES,false,SM,2,4,4,false,true>(a,b,out,s,g,tid,sg,lane,av,bv,scales,GELU?epilogue:nullptr,offsets,RES?epilogue:nullptr); \
+}
+QUANT_HALF(gemm_i8_gelu_half,true,false,true,false,2)
+QUANT_HALF(gemm_i8_gelu_half_large,true,false,true,false,4)
+QUANT_HALF(gemm_i8_residual_half,true,false,false,true,2)
+QUANT_HALF(gemm_i8_residual_half_large,true,false,false,true,4)
+QUANT_HALF(gemm_i4_gelu_half,false,true,true,false,2)
+QUANT_HALF(gemm_i4_gelu_half_large,false,true,true,false,4)
+QUANT_HALF(gemm_i4_residual_half,false,true,false,true,2)
+QUANT_HALF(gemm_i4_residual_half_large,false,true,false,true,4)
+#undef QUANT_HALF
+// Alternate shared-memory banks to remove one barrier per reduction tile.
+// Matrix-load variant uses the hardware fragment loader instead of scalar loads.
+#define QUANT_PIPE(NAME,Q,Q4,GELU,RES,SM,BK,PING,LOAD) \
+kernel void NAME(device const ushort* a [[buffer(0)]],device const ushort* b [[buffer(1)]],device ushort* out [[buffer(2)]],device const half* scales [[buffer(3)]],device const half* offsets [[buffer(4)]],device const ushort* epilogue [[buffer(5)]],constant GemmShape& s [[buffer(6)]],uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+    threadgroup half av[(PING?2:1)*SM*32*(BK+8)],bv[(PING?2:1)*64*(BK+8)]; \
+    gemm_impl<half,false,Q,BK,true,PING,GELU,Q4,RES,false,SM,2,4,4,LOAD,false>(a,b,out,s,g,tid,sg,lane,av,bv,scales,GELU?epilogue:nullptr,offsets,RES?epilogue:nullptr); \
+}
+QUANT_PIPE(gemm_i8_gelu_ping16,true,false,true,false,2,16,true,false)
+QUANT_PIPE(gemm_i8_gelu_ping32,true,false,true,false,2,32,true,false)
+QUANT_PIPE(gemm_i8_gelu_matrix,true,false,true,false,2,32,false,true)
+QUANT_PIPE(gemm_i8_gelu_ping16_large,true,false,true,false,4,16,true,false)
+QUANT_PIPE(gemm_i8_gelu_ping32_large,true,false,true,false,4,32,true,false)
+QUANT_PIPE(gemm_i8_gelu_matrix_large,true,false,true,false,4,32,false,true)
+QUANT_PIPE(gemm_i8_residual_ping16,true,false,false,true,2,16,true,false)
+QUANT_PIPE(gemm_i8_residual_ping32,true,false,false,true,2,32,true,false)
+QUANT_PIPE(gemm_i8_residual_matrix,true,false,false,true,2,32,false,true)
+QUANT_PIPE(gemm_i8_residual_ping16_large,true,false,false,true,4,16,true,false)
+QUANT_PIPE(gemm_i8_residual_ping32_large,true,false,false,true,4,32,true,false)
+QUANT_PIPE(gemm_i8_residual_matrix_large,true,false,false,true,4,32,false,true)
+QUANT_PIPE(gemm_i4_gelu_ping16,false,true,true,false,2,16,true,false)
+QUANT_PIPE(gemm_i4_gelu_ping32,false,true,true,false,2,32,true,false)
+QUANT_PIPE(gemm_i4_gelu_matrix,false,true,true,false,2,32,false,true)
+QUANT_PIPE(gemm_i4_gelu_ping16_large,false,true,true,false,4,16,true,false)
+QUANT_PIPE(gemm_i4_gelu_ping32_large,false,true,true,false,4,32,true,false)
+QUANT_PIPE(gemm_i4_gelu_matrix_large,false,true,true,false,4,32,false,true)
+QUANT_PIPE(gemm_i4_residual_ping16,false,true,false,true,2,16,true,false)
+QUANT_PIPE(gemm_i4_residual_ping32,false,true,false,true,2,32,true,false)
+QUANT_PIPE(gemm_i4_residual_matrix,false,true,false,true,2,32,false,true)
+QUANT_PIPE(gemm_i4_residual_ping16_large,false,true,false,true,4,16,true,false)
+QUANT_PIPE(gemm_i4_residual_ping32_large,false,true,false,true,4,32,true,false)
+QUANT_PIPE(gemm_i4_residual_matrix_large,false,true,false,true,4,32,false,true)
+#undef QUANT_PIPE
+#endif
 // Expand one projection into a reusable FP16 buffer. Each group of eight
 // consecutive weights shares one group-64 scale. Match fused unpack rounding.
 kernel void unpack_i8(device const char* q [[buffer(0)]],device const half* scales [[buffer(1)]],device half* out [[buffer(2)]],constant uint& count [[buffer(3)]],uint i [[thread_position_in_grid]]) {
