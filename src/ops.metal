@@ -386,6 +386,37 @@ QUANT_EPILOGUE(gemm_i4_gelu_large,false,true,true,false,4)
 QUANT_EPILOGUE(gemm_i4_residual,false,true,false,true,2)
 QUANT_EPILOGUE(gemm_i4_residual_large,false,true,false,true,4)
 #undef QUANT_EPILOGUE
+// Group-aligned K=64 and wide N tile variants; identical reduction order.
+#define QUANT_TILE(NAME,Q,Q4,GELU,RES,BK,SM,SN) \
+kernel void NAME(device const ushort* a [[buffer(0)]],device const ushort* b [[buffer(1)]],device ushort* out [[buffer(2)]],device const half* scales [[buffer(3)]],device const half* offsets [[buffer(4)]],device const ushort* epilogue [[buffer(5)]],constant GemmShape& s [[buffer(6)]],uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+    threadgroup half av[SM*32*(BK+8)],bv[SN*32*(BK+8)]; \
+    gemm_impl<half,false,Q,BK,true,false,GELU,Q4,RES,false,SM,SN>(a,b,out,s,g,tid,sg,lane,av,bv,scales,GELU?epilogue:nullptr,offsets,RES?epilogue:nullptr); \
+}
+QUANT_TILE(gemm_i8_gelu_k64,true,false,true,false,64,4,2)
+QUANT_TILE(gemm_i8_gelu_wide,true,false,true,false,32,2,4)
+QUANT_TILE(gemm_i8_residual_k64,true,false,false,true,64,4,2)
+QUANT_TILE(gemm_i8_residual_wide,true,false,false,true,32,2,4)
+QUANT_TILE(gemm_i4_gelu_k64,false,true,true,false,64,4,2)
+QUANT_TILE(gemm_i4_gelu_wide,false,true,true,false,32,2,4)
+QUANT_TILE(gemm_i4_residual_k64,false,true,false,true,64,4,2)
+QUANT_TILE(gemm_i4_residual_wide,false,true,false,true,32,2,4)
+#undef QUANT_TILE
+// Expand one projection into a reusable FP16 buffer. Each group of eight
+// consecutive weights shares one group-64 scale. Match fused unpack rounding.
+kernel void unpack_i8(device const char* q [[buffer(0)]],device const half* scales [[buffer(1)]],device half* out [[buffer(2)]],constant uint& count [[buffer(3)]],uint i [[thread_position_in_grid]]) {
+    if(i>=count/8)return;
+    float sc=float(scales[i/8]);
+    device const char4* p=reinterpret_cast<device const char4*>(q)+i*2;
+    device half4* dst=reinterpret_cast<device half4*>(out)+i*2;
+    dst[0]=half4(float4(p[0])*sc);dst[1]=half4(float4(p[1])*sc);
+}
+kernel void unpack_i4(device const uint* q [[buffer(0)]],device const half* scales [[buffer(1)]],device const half* offsets [[buffer(2)]],device half* out [[buffer(3)]],constant uint& count [[buffer(4)]],uint i [[thread_position_in_grid]]) {
+    if(i>=count/8)return;
+    uint code=q[i];float sc=float(scales[i/8]),off=float(offsets[i/8]);
+    device half4* dst=reinterpret_cast<device half4*>(out)+i*2;
+    dst[0]=half4(float4(uint4(code,code>>4,code>>8,code>>12)&15u)*sc+off);
+    dst[1]=half4(float4(uint4(code>>16,code>>20,code>>24,code>>28)&15u)*sc+off);
+}
 // Small vector projection for AdaLN/time embedding. FP32 dot product, BF16 output.
 kernel void gemv_bf(device const ushort* a [[buffer(0)]],device const ushort* b [[buffer(1)]],device ushort* out [[buffer(2)]],constant GemmShape& s [[buffer(3)]],uint row [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]]){
     float z=0;for(uint i=lane;i<s.k;i+=32)z+=bf(a[i])*bf(b[row*s.k+i]);z=simd_sum(z);if(lane==0)out[row]=to_bf(z);

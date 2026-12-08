@@ -388,6 +388,179 @@ pub(crate) fn load_bench(args: &[String]) -> Result<()> {
     );
     Ok(())
 }
+// Same real weights, FP16 activations, epilogue, tile geometry and command queue.
+// Warm-up each variant and rotate order. Include unpack time, exclude weight loading.
+pub(crate) fn quant_projection_bench(args: &[String]) -> Result<()> {
+    ensure!(
+        args.len() == 1,
+        "usage: anima-metal quant-projection-bench DIT"
+    );
+    let mut options = BackendOptions::from_env()?;
+    options.large_tiles = true;
+    options.reuse_encoder = true;
+    options.mlp_wide = false;
+    let g = Gpu::with_options("dit", options)?;
+    let map = unsafe { Mmap::map(&fs::File::open(&args[0])?)? };
+    let weights = Weights {
+        st: SafeTensors::deserialize(&map)?,
+    };
+    let scratch = g.alloc(MLP * D * 2);
+    let lut = g.data(bytes(&gelu_lut()));
+    let mut reports = vec![];
+    for m in [2880usize, 5120, 4096] {
+        for (name, n, k, residual) in [("mlp.layer1", MLP, D, false), ("mlp.layer2", D, MLP, true)]
+        {
+            let key = format!("blocks.2.{name}.weight");
+            let input: Vec<u16> = noise(42, m * k)
+                .into_iter()
+                .map(|v| f16::from_f32(v * 0.125).to_bits())
+                .collect();
+            let x = g.data(bytes(&input));
+            drop(input);
+            let w = [
+                MlpWeight::load(&g, &weights, &key, n, k, 16)?,
+                MlpWeight::load(&g, &weights, &key, n, k, 8)?,
+                MlpWeight::load(&g, &weights, &key, n, k, 4)?,
+            ];
+            let output = g.alloc(m * n * 2);
+            let initial = g.data(bytes(&vec![bf16::from_f32(0.125).to_bits(); m * n]));
+            let mut modv = vec![0u16; 3 * n];
+            modv[2 * n..].fill(bf16::from_f32(0.5).to_bits());
+            let modb = g.data(bytes(&modv));
+            let ep = if residual { &modb } else { &lut };
+            let large = m >= 4096;
+            let shape = [m as u32, n as u32, k as u32];
+            let grid = size(n.div_ceil(64), m.div_ceil(if large { 128 } else { 64 }));
+            let threads = if large { 256 } else { 128 };
+            let dense_name = match (residual, large) {
+                (false, false) => "gemm_half_gelu",
+                (false, true) => "gemm_half_gelu_large",
+                (true, false) => "gemm_half_residual",
+                (true, true) => "gemm_half_residual_large",
+            };
+            let mut times = vec![vec![]; 9];
+            let mut reference: [Option<Vec<u16>>; 2] = [None, None];
+            for round in 0..6 {
+                for offset in 0..9 {
+                    let variant = (round + offset) % 9;
+                    let weight_idx = if variant == 0 {
+                        0
+                    } else if matches!(variant, 1 | 2 | 5 | 6) {
+                        1
+                    } else {
+                        2
+                    };
+                    if residual {
+                        unsafe {
+                            std::ptr::copy_nonoverlapping(
+                                initial.contents().cast::<u16>(),
+                                output.contents().cast::<u16>(),
+                                m * n,
+                            );
+                        }
+                    }
+                    let ms = objc::rc::autoreleasepool(|| -> Result<f64> {
+                        let c = g.q.new_command_buffer();
+                        g.begin_pass(c);
+                        if variant == 1 || variant == 3 {
+                            w[weight_idx].quantized_epilogue(
+                                &g, c, &x, &output, m, n, k, 0, 0, ep, residual,
+                            );
+                        } else if variant >= 5 {
+                            let (packed, scales, offsets, bits) = match &w[weight_idx] {
+                                MlpWeight::I8 { packed, scales } => (packed, scales, scales, 8),
+                                MlpWeight::I4 {
+                                    packed,
+                                    scales,
+                                    offsets,
+                                } => (packed, scales, offsets, 4),
+                                _ => unreachable!(),
+                            };
+                            let wide = variant == 6 || variant == 8;
+                            let kernel = format!(
+                                "gemm_i{bits}_{}_{}",
+                                if residual { "residual" } else { "gelu" },
+                                if wide { "wide" } else { "k64" }
+                            );
+                            g.dispatch(
+                                c,
+                                &kernel,
+                                &[&x, packed, &output, scales, offsets, ep],
+                                &[&shape],
+                                size(
+                                    n.div_ceil(if wide { 128 } else { 64 }),
+                                    m.div_ceil(if wide { 64 } else { 128 }),
+                                ),
+                                256,
+                                true,
+                            );
+                        } else {
+                            let dense = if variant == 0 {
+                                let MlpWeight::Dense(b) = &w[0] else {
+                                    unreachable!()
+                                };
+                                b
+                            } else {
+                                w[weight_idx].unpack(&g, c, &scratch, n, k);
+                                &scratch
+                            };
+                            g.dispatch(
+                                c,
+                                dense_name,
+                                &[&x, dense, &output, ep],
+                                &[&shape],
+                                grid,
+                                threads,
+                                true,
+                            );
+                        }
+                        g.finish(c)
+                    })?;
+                    if round > 0 {
+                        times[variant].push(ms);
+                    }
+                    if variant > 0 && round == 0 {
+                        let out = unsafe {
+                            std::slice::from_raw_parts(output.contents().cast::<u16>(), m * n)
+                        };
+                        let idx = weight_idx - 1;
+                        if let Some(ref before) = reference[idx] {
+                            ensure!(
+                                before.as_slice() == out,
+                                "staged differs: {name} variant {variant}"
+                            );
+                        } else {
+                            reference[idx] = Some(out.to_vec());
+                        }
+                    }
+                }
+            }
+            let variants: Vec<_> = [
+                "dense",
+                "i8_tile",
+                "i8_staged",
+                "i4_tile",
+                "i4_staged",
+                "i8_k64",
+                "i8_wide",
+                "i4_k64",
+                "i4_wide",
+            ]
+            .iter()
+            .zip(times.iter_mut())
+            .map(|(name, t)| {
+                t.sort_by(f64::total_cmp);
+                json!({"variant":name,"median_ms":t[2],"samples_ms":t})
+            })
+            .collect();
+            let row = json!({"projection":name,"m":m,"n":n,"k":k,"staged_exact":true,"scratch_bytes":MLP*D*2,"variants":variants});
+            eprintln!("{row}");
+            reports.push(row);
+        }
+    }
+    println!("{}", json!({"device":g.d.name(),"runs":reports}));
+    Ok(())
+}
 pub(crate) fn quant_bench(args: &[String]) -> Result<()> {
     ensure!(args.len() == 1, "usage: anima-metal quant-bench DIT");
     let g = Gpu::new()?;

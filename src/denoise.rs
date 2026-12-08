@@ -624,6 +624,9 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
             "full"
         });
         report["wide_mlp_tiles"] = json!(g.mlp_wide);
+        report["quant_adaptive"] = json!(g.quant_adaptive);
+        report["quant_scratch_bytes"] =
+            json!(g.quant_scratch.borrow().as_ref().map_or(0, |b| b.length()));
         reports.push(report);
     }
     if batch {

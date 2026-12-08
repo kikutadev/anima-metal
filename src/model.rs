@@ -245,6 +245,43 @@ impl MlpWeight {
             ),
         }
     }
+    pub(crate) fn unpack(
+        &self,
+        g: &Gpu,
+        c: &CommandBufferRef,
+        scratch: &Buffer,
+        n: usize,
+        k: usize,
+    ) {
+        let count = n * k;
+        assert!(k % 64 == 0 && scratch.length() >= (count * 2) as u64);
+        let shape = [count as u32];
+        match self {
+            Self::I4 {
+                packed,
+                scales,
+                offsets,
+            } => g.dispatch(
+                c,
+                "unpack_i4",
+                &[packed, scales, offsets, scratch],
+                &[&shape],
+                size(count / 8, 1),
+                256,
+                false,
+            ),
+            Self::I8 { packed, scales } => g.dispatch(
+                c,
+                "unpack_i8",
+                &[packed, scales, scratch],
+                &[&shape],
+                size(count / 8, 1),
+                256,
+                false,
+            ),
+            Self::Dense(_) => unreachable!("unpack needs packed weights"),
+        }
+    }
     pub(crate) fn quantized_epilogue(
         &self,
         g: &Gpu,
@@ -269,6 +306,45 @@ impl MlpWeight {
             Self::Dense(_) => unreachable!("quantized epilogue requires packed weights"),
         };
         let large = g.large_tiles && m >= 4096;
+        // One shared 32 MiB expansion buffer, reused in queue order. Only the
+        // measured candidate shapes use staging; all other weights stay packed.
+        if g.quant_adaptive && q4 && residual && m >= 2880 && n == D && k == MLP {
+            let mut slot = g.quant_scratch.borrow_mut();
+            let scratch = slot.get_or_insert_with(|| g.alloc(D * MLP * 2));
+            self.unpack(g, c, scratch, n, k);
+            g.dispatch_offsets(
+                c,
+                if large {
+                    "gemm_half_residual_large"
+                } else {
+                    "gemm_half_residual"
+                },
+                &[x, scratch, y, epilogue],
+                &[input_offset, 0, output_offset, 0],
+                &[&[m as u32, n as u32, k as u32]],
+                size(n.div_ceil(64), m.div_ceil(if large { 128 } else { 64 })),
+                if large { 256 } else { 128 },
+                true,
+            );
+            return;
+        }
+        if g.quant_adaptive && !q4 && large && m >= 5120 {
+            g.dispatch_offsets(
+                c,
+                if residual {
+                    "gemm_i8_residual_k64"
+                } else {
+                    "gemm_i8_gelu_k64"
+                },
+                &[x, packed, y, scales, offsets, epilogue],
+                &[input_offset, 0, output_offset],
+                &[&[m as u32, n as u32, k as u32]],
+                size(n.div_ceil(64), m.div_ceil(128)),
+                256,
+                true,
+            );
+            return;
+        }
         let name = match (q4, residual, large) {
             (false, false, false) => "gemm_i8_gelu",
             (false, false, true) => "gemm_i8_gelu_large",

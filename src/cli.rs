@@ -14,6 +14,7 @@ USAGE
   anima-metal fusion-bench DIT
   anima-metal load-bench DIT
   anima-metal quant-bench DIT
+  anima-metal quant-projection-bench DIT
   anima-metal pipeline-bench
   anima-metal combined-bench DIT
   anima-metal tile-bench DIT
@@ -214,6 +215,7 @@ pub(crate) fn run() -> Result<()> {
         for (flag, var) in [
             ("--rope-spectral", "ANIMA_ROPE_SPECTRAL"),
             ("--profile-dit", "ANIMA_PROFILE_DIT"),
+            ("--quant-adaptive", "ANIMA_QUANT_ADAPTIVE"),
             ("--profile-final-dit", "ANIMA_PROFILE_FINAL_DIT"),
             ("--profile-self", "ANIMA_PROFILE_SELF"),
             ("--progressive-mid", "ANIMA_PROGRESSIVE_MID"),
@@ -447,6 +449,9 @@ pub(crate) fn run() -> Result<()> {
     }
     if args.get(1).map(String::as_str) == Some("pipeline-bench") {
         return pipeline_bench();
+    }
+    if args.get(1).map(String::as_str) == Some("quant-projection-bench") {
+        return quant_projection_bench(&args[2..]);
     }
     if args.get(1).map(String::as_str) == Some("quant-bench") {
         return quant_bench(&args[2..]);
