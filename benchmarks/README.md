@@ -2,7 +2,7 @@
 
 ## Stock MFlux / MLX
 
-![Generation time and peak memory](../assets/stock-quant.svg)
+![Generation time and peak memory](../assets/stock-quant.png)
 
 | Resolution | Anima Metal / MLX precision | Time (Metal / MLX) | Peak memory (Metal / MLX) |
 |---|---|---:|---:|

@@ -16,7 +16,7 @@
 
 ## Performance
 
-![Generation time and peak memory vs stock MFlux / MLX](assets/stock-quant.svg)
+![Generation time and peak memory vs stock MFlux / MLX](assets/stock-quant.png)
 
 [Measurement conditions, 2K results and generated images](benchmarks/README.md)
 

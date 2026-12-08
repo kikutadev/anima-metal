@@ -1,6 +1,8 @@
 """Render README SVGs from checked-in measurements (standard library only)."""
 from pathlib import Path
 import json
+import shutil
+import subprocess
 from html import escape
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -112,7 +114,11 @@ def quant_chart():
                 a.append(f'<rect x="{x}" y="{yy}" width="{v/maxval*275:.2f}" height="20" rx="3" fill="{color}"/>')
                 a.append(f'<text x="{x+362}" y="{yy+16}" text-anchor="end" font-size="18">{v:.2f}</text>')
     a.append('<text x="24" y="326" font-size="15" fill="#b8c8d9">One run per configuration · different quantization coverage · includes loading and PNG save</text></g></svg>')
-    (ROOT/'assets'/'stock-quant.svg').write_text('\n'.join(a)+'\n')
+    svg=ROOT/'assets'/'stock-quant.svg'
+    svg.write_text('\n'.join(a)+'\n')
+    # Regenerate the README PNG on macOS using the native SVG renderer.
+    if shutil.which('sips'):
+        subprocess.run(['sips','-s','format','png','-z','692','1920',str(svg),'--out',str(svg.with_suffix('.png'))],check=True,stdout=subprocess.DEVNULL)
 quant_chart()
 
 def controlled_chart():

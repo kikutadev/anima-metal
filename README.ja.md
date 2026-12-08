@@ -16,7 +16,7 @@
 
 ## 性能
 
-![標準MFlux / MLXとの生成時間・ピークメモリ比較](assets/stock-quant.svg)
+![標準MFlux / MLXとの生成時間・ピークメモリ比較](assets/stock-quant.png)
 
 [計測条件・2Kの結果・生成画像](benchmarks/README.md)
 
