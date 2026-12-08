@@ -1,6 +1,6 @@
 # Notices
 
-The inference backend is authored for this project. The matrix fragment mapping and prior native attention code reuse our P-Image-OSS work and MLX-derived fragment conventions. Retain the complete notices in LICENSE.p-image-oss and MLX-LICENSE; MLX is not linked at runtime. The final license for new project code is pending owner confirmation.
+The inference backend is authored for this project. The matrix fragment mapping and prior native attention code reuse our P-Image-OSS work and MLX-derived fragment conventions. Retain the complete notices in LICENSE.p-image-oss and MLX-LICENSE; MLX is not linked at runtime. Project source is licensed under the [MIT License](LICENSE). The upstream notices remain in force.
 
 Architecture and reference research (not bundled as runtime dependencies):
 - [Anima](https://huggingface.co/circlestone-labs/Anima) — original model and separate model license.

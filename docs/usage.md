@@ -1,6 +1,6 @@
 # Anima Metal
 
-Independent Rust + hand-written Metal inference for Anima Turbo on Apple Silicon.
+Independent Rust and Metal inference for Anima Turbo on Apple Silicon.
 [日本語](usage.ja.md)
 
 
@@ -104,4 +104,4 @@ See [benchmarks](../benchmarks/README.md) for measured values and reproducible s
 
 ## Attribution and model terms
 
-See [NOTICES.md](../NOTICES.md). Model weights are not included or relicensed. Read the [Anima model license](https://huggingface.co/circlestone-labs/Anima/blob/main/LICENSE.md). The license for newly authored source remains pending owner confirmation before public distribution.
+See [NOTICES.md](../NOTICES.md). Model weights are not included or relicensed. Read the [Anima model license](https://huggingface.co/circlestone-labs/Anima/blob/main/LICENSE.md). Project source is distributed under the [MIT License](../LICENSE).

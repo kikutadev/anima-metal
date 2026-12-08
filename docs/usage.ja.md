@@ -1,6 +1,6 @@
 # Anima Metal
 
-Apple Silicon向けのAnima Turbo独立推論エンジン。Rustと手書きMetalカーネルだけで、文章入力からPNG保存まで実行します。MLX・MPS・Python・Swiftは推論時に不要です。
+Apple Silicon向けのAnima Turbo独立推論エンジン。RustとMetalで、文章入力からPNG保存まで実行します。MLX・MPS・Python・Swiftは推論時に不要です。
 
 
 ## 使い方
@@ -62,4 +62,4 @@ cargo test --release --locked
 
 [実測結果](../benchmarks/README.md)。CFG>1・参照画像制御は未実装です。RGB仕上げ処理 `finish` は独立した後処理です。
 
-[出典とライセンス](../NOTICES.md)。モデル重みは同梱しません。公開前に新規コードのライセンスを確定する必要があります。
+[出典とライセンス](../NOTICES.md)。モデル重みは同梱しません。ソースコードは[MITライセンス](../LICENSE)で公開します。

@@ -49,4 +49,4 @@ target/release/anima-metal generate \
 
 ## 出典
 
-[出典・モデルライセンス](NOTICES.md)。モデル重みは別途取得してください。
+[MITライセンス](LICENSE) · [出典・モデルライセンス](NOTICES.md)。モデル重みは別途取得してください。

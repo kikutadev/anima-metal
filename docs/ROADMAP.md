@@ -5,5 +5,4 @@
 - Maintain one standalone Rust/Metal engine and validate the documented CLI from a clean checkout.
 - Prioritize end-to-end comparison against the unmodified MFlux CLI with its default precision and memory settings. Use the same checkpoint (MFlux 0.24.0 defaults to Turbo v1.1), prompt, resolution, steps and guidance; compare elapsed time, peak process physical footprint and output images. Native and MLX seeds use different random streams. 1024×1280 repeated in opposite order; 2048², Q4 and Q8 results and images recorded. Next: repeat the stock CLI comparison after native optimizations; do not tune MFlux. Keep controlled DiT-only measurements separate.
 - Controlled comparison with shared noise/context is retained as research evidence only, not the public baseline.
-- Publish source after licensing and distribution review.
 - Research: [native 4K generation](research-4k.md).

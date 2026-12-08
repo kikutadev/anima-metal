@@ -49,4 +49,4 @@ target/release/anima-metal generate \
 
 ## Attribution
 
-[Notices and model terms](NOTICES.md). Model weights are obtained separately.
+[MIT License](LICENSE) · [Notices and model terms](NOTICES.md). Model weights are obtained separately.
