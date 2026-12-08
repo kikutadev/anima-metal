@@ -56,10 +56,14 @@ def main():
     for f in (a.exe,dit,qwen,vae,a.qwen_tokenizer,a.t5_tokenizer,a.prompt):
         if not f.is_file():
             p.error(f"missing {f}")
+    prompt=a.prompt.read_text().strip()
+    if not prompt:
+        p.error("empty prompt")
     a.output.mkdir()
     result={"device":subprocess.check_output(["sysctl","-n","machdep.cpu.brand_string"],text=True).strip(),
             "system_memory_bytes":int(subprocess.check_output(["sysctl","-n","hw.memsize"])),
             "checkpoint":dit.name,"checkpoint_sha256":sha(dit),"prompt_sha256":sha(a.prompt),
+            "effective_prompt_sha256":hashlib.sha256(prompt.encode()).hexdigest(),
             "native_binary_sha256":sha(a.exe),"text_encoder_sha256":sha(qwen),"vae_sha256":sha(vae),
             "native_preset":"exact","width":a.width,"height":a.height,
             "steps":a.steps,"seed":a.seed,"guidance":1,"mlx_quantize":a.mlx_quantize,
@@ -116,6 +120,10 @@ def main():
                     run["generation_seconds"]=d.get("generation_time_seconds")
                     if d.get("quantize")!=a.mlx_quantize:
                         raise RuntimeError(f"unexpected MLX quantization: {d.get('quantize')}")
+                if d.get("prompt", "").strip()!=prompt or any(d.get(k)!=getattr(a,k) for k in ("width","height","steps","seed")):
+                    raise RuntimeError(f"unexpected prompt or generation dimensions: {label}")
+                if name=="mlx" and d.get("guidance")!=1:
+                    raise RuntimeError(f"unexpected MLX guidance: {d.get('guidance')}")
             result["runs"].append(run)
             save()
             print(json.dumps(run),flush=True)

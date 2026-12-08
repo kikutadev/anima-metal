@@ -6,33 +6,33 @@
 <text x="260" y="111" font-size="19" font-weight="600">Peak memory (GiB)</text>
 <text x="610" y="111" font-size="19" font-weight="600">Wall time (s)</text>
 <text x="28" y="152" font-size="17">MLX BF16</text>
-<rect x="260" y="134" width="235.24" height="24" rx="4" fill="#8998aa"/>
-<text x="570" y="152" text-anchor="end" font-size="17">24.00</text>
-<rect x="610" y="134" width="170.95" height="24" rx="4" fill="#8998aa"/>
-<text x="920" y="152" text-anchor="end" font-size="17">55.82</text>
+<rect x="260" y="134" width="235.29" height="24" rx="4" fill="#8998aa"/>
+<text x="570" y="152" text-anchor="end" font-size="17">24.01</text>
+<rect x="610" y="134" width="141.79" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="152" text-anchor="end" font-size="17">54.98</text>
 <text x="28" y="194" font-size="17">MLX Q8</text>
-<rect x="260" y="176" width="235.41" height="24" rx="4" fill="#8998aa"/>
-<text x="570" y="194" text-anchor="end" font-size="17">24.02</text>
-<rect x="610" y="176" width="237.53" height="24" rx="4" fill="#8998aa"/>
-<text x="920" y="194" text-anchor="end" font-size="17">77.56</text>
+<rect x="260" y="176" width="235.34" height="24" rx="4" fill="#8998aa"/>
+<text x="570" y="194" text-anchor="end" font-size="17">24.01</text>
+<rect x="610" y="176" width="215.55" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="194" text-anchor="end" font-size="17">83.58</text>
 <text x="28" y="236" font-size="17">MLX Q4</text>
-<rect x="260" y="218" width="234.38" height="24" rx="4" fill="#8998aa"/>
-<text x="570" y="236" text-anchor="end" font-size="17">23.92</text>
-<rect x="610" y="218" width="191.25" height="24" rx="4" fill="#8998aa"/>
-<text x="920" y="236" text-anchor="end" font-size="17">62.45</text>
+<rect x="260" y="218" width="235.23" height="24" rx="4" fill="#8998aa"/>
+<text x="570" y="236" text-anchor="end" font-size="17">24.00</text>
+<rect x="610" y="218" width="231.92" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="236" text-anchor="end" font-size="17">89.93</text>
 <text x="28" y="290" font-size="17">Anima Metal Dense</text>
-<rect x="260" y="272" width="36.00" height="24" rx="4" fill="#43b79c"/>
+<rect x="260" y="272" width="36.01" height="24" rx="4" fill="#43b79c"/>
 <text x="570" y="290" text-anchor="end" font-size="17">3.67</text>
-<rect x="610" y="272" width="140.23" height="24" rx="4" fill="#43b79c"/>
-<text x="920" y="290" text-anchor="end" font-size="17">45.79</text>
+<rect x="610" y="272" width="107.93" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="290" text-anchor="end" font-size="17">41.85</text>
 <text x="28" y="332" font-size="17">Anima Metal MLP INT8</text>
-<rect x="260" y="314" width="28.08" height="24" rx="4" fill="#43b79c"/>
-<text x="570" y="332" text-anchor="end" font-size="17">2.86</text>
-<rect x="610" y="314" width="172.14" height="24" rx="4" fill="#43b79c"/>
-<text x="920" y="332" text-anchor="end" font-size="17">56.21</text>
+<rect x="260" y="314" width="27.70" height="24" rx="4" fill="#43b79c"/>
+<text x="570" y="332" text-anchor="end" font-size="17">2.83</text>
+<rect x="610" y="314" width="114.76" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="332" text-anchor="end" font-size="17">44.50</text>
 <text x="28" y="374" font-size="17">Anima Metal MLP INT4</text>
-<rect x="260" y="356" width="24.63" height="24" rx="4" fill="#43b79c"/>
-<text x="570" y="374" text-anchor="end" font-size="17">2.51</text>
-<rect x="610" y="356" width="162.62" height="24" rx="4" fill="#43b79c"/>
-<text x="920" y="374" text-anchor="end" font-size="17">53.10</text>
-<text x="28" y="422" font-size="15" fill="#b8c8d9">Dense: mean of two runs · quantized: single runs · quantization scopes differ</text></g></svg>
+<rect x="260" y="356" width="24.25" height="24" rx="4" fill="#43b79c"/>
+<text x="570" y="374" text-anchor="end" font-size="17">2.47</text>
+<rect x="610" y="356" width="190.38" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="374" text-anchor="end" font-size="17">73.82</text>
+<text x="28" y="422" font-size="15" fill="#b8c8d9">Same native preset · one run per configuration · quantization scopes differ</text></g></svg>

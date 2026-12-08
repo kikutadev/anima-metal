@@ -29,29 +29,29 @@ M1 Max, 32 GB; Turbo v1.1, 8 steps, guidance 1, seed 42117, no quantization. Two
 
 2048×2048 — Anima Metal (left) · MFlux / MLX (right).
 
-### Historical quantized configurations (different presets)
-
-The previous measurements below used the dense Exact preset only for 16-bit. They must not be interpreted as an isolated quantization comparison. The current CLI accepts Exact with all MLP precisions; the replacement matched-settings benchmark is in progress.
+### Common-settings precision comparison
 
 ![Dense and quantized memory and timing](../assets/stock-quant.svg)
 
-| Backend | Precision | End-to-end time | Peak physical footprint | RGB MAE vs own dense /255 |
-|---|---|---:|---:|---:|
-| MFlux / MLX | BF16 | 55.82 s | 24.00 GiB | — |
-| MFlux / MLX | Q8 | 77.56 s | 24.02 GiB | 30.41 |
-| MFlux / MLX | Q4 | 62.45 s | 23.92 GiB | 37.37 |
-| Anima Metal | Dense (Exact) | 45.79 s | 3.67 GiB | — |
-| Anima Metal | MLP INT8 | 56.21 s | 2.86 GiB | 9.40 |
-| Anima Metal | Selective MLP INT4 | 53.10 s | 2.51 GiB | 29.08 |
+| Backend | Precision | End-to-end time | Peak physical footprint | DiT time (native) | RGB MAE vs own dense /255 |
+|---|---|---:|---:|---:|---:|
+| MFlux / MLX | BF16 | 54.98 s | 24.01 GiB | — | — |
+| MFlux / MLX | Q8 | 83.58 s | 24.01 GiB | — | 30.41 |
+| MFlux / MLX | Q4 | 89.93 s | 24.00 GiB | — | 37.37 |
+| Anima Metal | Dense (Exact) | 41.85 s | 3.67 GiB | 34.15 s | — |
+| Anima Metal | MLP INT8 (Exact) | 44.50 s | 2.83 GiB | 35.64 s | 9.40 |
+| Anima Metal | Selective MLP INT4 (Exact) | 73.82 s | 2.47 GiB | 36.93 s | 29.08 |
 
-1024×1280, same checkpoint and prompt as above. Quantized configurations: one run each. MFlux quantizes eligible transformer layers at load time; the native engine quantizes only MLP weights (four protected blocks remain INT8 in INT4 mode). Native quantized modes do not use the Exact preset. This is a comparison of practical CLI configurations, not equal quantization coverage. MLX's reported allocator peak was 14.76 GB (Q4) and 15.65 GB (Q8); the OS process footprint is the metric in the table. No prequantized checkpoint or low-RAM mode was tested here. MAE measures pixel changes, not subjective quality.
+1024×1280, Turbo v1.1, seed 42117, guidance 1, 8 steps. One sequential run per configuration under the same GPU lease; normalized prompt, checkpoint hashes, native binary and effective native settings verified. All native modes use the same fused MLP epilogues, direct attention, large tiles, FP32 attention aggregation and encoder reuse. All execute 5,704 dispatches in 112 encoders. The native INT4 setup took 22.78 s versus 2.18 s for INT8 and 3.00 s for dense; the file-cache and host-load effects have not been isolated. Do not treat a single end-to-end result as a stable latency ranking. Native INT4 and INT8 outputs are pixel-identical to their earlier unfused versions.
+
+MFlux uses its stock BF16 compute and quantizes eligible transformer layers at load time; native uses mainly FP16 compute and quantizes only MLP weights (four protected blocks remain INT8 in INT4 mode). Different quantization scopes and random streams: this is a practical CLI comparison, not equal numerical precision. The OS process footprint includes initialization; no prequantized checkpoint or low-RAM mode was tested. MAE measures pixel changes relative to each engine's own dense output, not subjective quality.
 
 | | Dense | 8-bit | 4-bit |
 |---|---|---|---|
 | Anima Metal | ![Dense](../examples/stock-rust.png) | ![INT8](../examples/stock-q8-rust.png) | ![INT4](../examples/stock-q4-rust.png) |
 | MFlux / MLX | ![BF16](../examples/stock-mlx.png) | ![Q8](../examples/stock-q8-mlx.png) | ![Q4](../examples/stock-q4-mlx.png) |
 
-Raw reports: [Q4](stock-mlx-q4-v11.json) · [Q8](stock-mlx-q8-v11.json).
+[Current raw report](common-precision-v11.json). Historical unequal-preset measurements: [Q4](stock-mlx-q4-v11.json) · [Q8](stock-mlx-q8-v11.json); not an isolated precision comparison.
 
 ### Reproduce the CLI comparison
 
