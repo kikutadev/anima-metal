@@ -1,0 +1,18 @@
+[package]
+name = "anima-metal"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+anyhow = "1"
+metal = "=0.29.0"
+objc = "=0.2.7"
+memmap2 = "0.9"
+safetensors = "0.8"
+half = "2"
+serde_json = "1"
+libc = "0.2"
+png = "0.18"
+tokenizers = { version = "=0.22.2", default-features = false, features = ["onig"] }
+tempfile = "3"
