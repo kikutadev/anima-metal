@@ -92,7 +92,7 @@ def stock_chart():
 stock_chart()
 
 def quant_chart():
-    runs=read('common-precision-v11')['runs']
+    runs=read('stock-native-v11')['runs']
     rows=[]
     for backend,label in [('mlx','MLX'),('rust','Anima Metal')]:
         for bits in (16,8,4):
@@ -107,7 +107,7 @@ def quant_chart():
         for x,v,maxval in ((260,mem,25),(610,secs,95)):
             a.append(f'<rect x="{x}" y="{y}" width="{v/maxval*245:.2f}" height="24" rx="4" fill="{color}"/>')
             a.append(f'<text x="{x+310}" y="{y+18}" text-anchor="end" font-size="17">{v:.2f}</text>')
-    a.append('<text x="28" y="422" font-size="15" fill="#b8c8d9">Same native preset · one run per configuration · quantization scopes differ</text></g></svg>')
+    a.append('<text x="28" y="422" font-size="15" fill="#b8c8d9">Stock MLX · same native preset · single runs · quantization scopes differ</text></g></svg>')
     (ROOT/'assets'/'stock-quant.svg').write_text('\n'.join(a)+'\n')
 quant_chart()
 

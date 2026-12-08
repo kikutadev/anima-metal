@@ -4,7 +4,19 @@ Apple M1 Max, 32 GB. Generation time includes text, DiT, VAE and PNG saving; DiT
 
 ## Stock MFlux / MLX comparison (primary)
 
-[End-to-end results](#stock-mflux--mlx) use the unmodified standard MFlux CLI with its default compute and memory settings. Only the documented quantization option selects Q8/Q4. The controlled DiT study below is historical research, not the release baseline.
+![Stock MLX and Anima Metal](../assets/stock-quant.svg)
+
+| Precision | Anima Metal time | Stock MLX time | Anima Metal peak | Stock MLX peak |
+|---|---:|---:|---:|---:|
+| Dense | 41.96 s | 52.27 s | 3.67 GiB | 24.00 GiB |
+| 8-bit | 46.24 s | 66.00 s | 2.83 GiB | 24.02 GiB |
+| 4-bit | 52.55 s | 62.42 s | 2.47 GiB | 23.92 GiB |
+
+M1 Max, 32 GB, Turbo v1.1, 1024×1280, 8 Euler steps, guidance 1, seed 42117. Unmodified standard MFlux CLI with its default compute and memory settings; only the documented quantization option selects Q8/Q4. All six PNGs are pixel-identical to their respective earlier runs. Same native Exact settings across precisions. One run per configuration under a common GPU lease; order alternated by precision. Different quantization coverage and random streams between engines, so this is a practical CLI comparison, not numerical equivalence. Model loading and PNG saving included; file cache and host load not isolated.
+
+Native DiT times: 35.26 s (dense), 34.92 s (INT8), 36.79 s (INT4). GPU command spans: 33.47, 33.18, 35.29 s. No stable quantization-driven compute speedup established. INT4 setup took 8.77 s, compared with 22.78 s in the prior run; do not attribute variable load time to a kernel improvement.
+
+[Raw current report](stock-native-v11.json) · [Generated images and reproduction](#stock-mflux--mlx). The controlled DiT study below is historical research, not the release baseline.
 
 ## Controlled DiT comparison (research)
 
@@ -65,9 +77,9 @@ M1 Max, 32 GB; Turbo v1.1, 8 steps, guidance 1, seed 42117, no quantization. Two
 
 2048×2048 — Anima Metal (left) · MFlux / MLX (right).
 
-### Common-settings precision comparison
+### Previous stock CLI precision comparison
 
-![Dense and quantized memory and timing](../assets/stock-quant.svg)
+Historical single-run sweep before checkpoint conversion optimization.
 
 | Backend | Precision | End-to-end time | Peak physical footprint | DiT time (native) | RGB MAE vs own dense /255 |
 |---|---|---:|---:|---:|---:|
