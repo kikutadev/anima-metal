@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 286" role="img" aria-label="Generation time">
+<rect width="960" height="286" rx="16" fill="#101b29"/>
+<g font-family="system-ui, -apple-system, sans-serif" fill="#f0f4f8">
+<text x="28" y="42" font-size="27" font-weight="700">Generation time</text>
+<text x="28" y="72" font-size="17" fill="#bdcddd">1024 × 1280 · Turbo v1.2 · 8 steps · M1 Max</text>
+<text x="28" y="129" font-size="21">Dense control</text>
+<rect x="250" y="103" width="530" height="38" rx="5" fill="#29384a"/>
+<rect x="250" y="103" width="530.00" height="38" rx="5" fill="#8295ad"/>
+<text x="930" y="130" text-anchor="end" font-size="23" font-weight="700">53.92 s</text>
+<text x="28" y="191" font-size="21">Exact preset</text>
+<rect x="250" y="165" width="530" height="38" rx="5" fill="#29384a"/>
+<rect x="250" y="165" width="457.74" height="38" rx="5" fill="#55c8b3"/>
+<text x="930" y="192" text-anchor="end" font-size="23" font-weight="700">46.57 s</text>
+<text x="28" y="252" font-size="17" fill="#bdcddd">Same PNG, byte for byte · Historical single pair</text>
+</g></svg>

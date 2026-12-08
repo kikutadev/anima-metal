@@ -11,4 +11,4 @@ Architecture and reference research (not bundled as runtime dependencies):
 - [sorryhyun/anima-turbo-4step](https://huggingface.co/sorryhyun/anima-turbo-4step) — separately obtained LoRA used for measured examples; its weights are not distributed.
 - [Comfy Quants](https://github.com/Comfy-Org/comfy-quants) — selective quantization research.
 
-Cargo dependencies are listed and locked in Cargo.toml and Cargo.lock; their licenses remain those of their respective authors. Review the dependency notices again before any binary distribution. No checkpoints, downloaded tokenizer assets, third-party reference clones or old Python/MLX inference code are included in the release candidate.
+Cargo dependencies are listed and locked in Cargo.toml and Cargo.lock; their licenses remain those of their respective authors. Review the dependency notices again before any binary distribution. No checkpoints, downloaded tokenizer assets, third-party reference clones or old Python/MLX inference code are included in the repository.

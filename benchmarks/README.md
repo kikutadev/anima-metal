@@ -26,3 +26,51 @@ target/release/anima-metal generate QWEN DIT VAE QWEN_TOKENIZER T5_TOKENIZER \
 ```
 
 Do not use this configuration as a quality preset. No original image, latent interpolation or local editing is involved. The report records all eight fixed-resolution steps.
+
+## Exact optimizations
+
+[Raw measurements](exact-optimization.json), Turbo v1.2, 1024×1280, 8 steps, seed 42117. Dense control 53.92 s, exact preset 46.57 s; PNG SHA-256 identical. One sequential pair, not load-controlled.
+
+## Decoder buffer reuse
+
+[Raw measurements](vae-memory.json), same real 2048² latent. Stock decoder peak physical footprint 3.02 GiB; buffer reuse 2.27 GiB, reproduced on repeat. All eight decoded PNGs were byte-identical. This is the decoder phase, not an end-to-end memory reduction.
+
+## MLX reference
+
+[Fixed-context, fixed-noise measurements](mlx-reference.json). Historical initial Rust DiT versus MLX DiT, 8 steps:
+
+| Resolution | Rust DiT | MLX DiT | RGB MAE (/255) |
+|---|---:|---:|---:|
+| 512×640 | 21.21 s | 4.59 s | 2.51 |
+| 768×960 | 25.11 s | 11.42 s | 4.37 |
+| 1024×1280 | 32.89 s | 22.73 s | 3.35 |
+
+This comparison predates later optimizations; MLX was faster in these runs. The MLX allocator peak and Rust physical footprint are different measures and are not directly compared. Current-engine comparative benchmarking remains on the roadmap.
+
+## Gallery reports
+
+[Garden](garden.json) · [Full body](fullbody-native.json) · [Astronomer 2K](astronomer-2k.json) · [Botanical alchemist](vae-memory.json) · [Progressive 4K](progressive4k.json) · [Fixed 4K with RoPE 768](fixed4k-position768.json).
+
+## Exact optimizations
+
+[Raw measurements](exact-optimization.json), Turbo v1.2, 1024×1280, 8 steps, seed 42117. Dense control 53.92 s, exact preset 46.57 s; PNG SHA-256 identical. One sequential pair, not load-controlled.
+
+## Decoder buffer reuse
+
+[Raw measurements](vae-memory.json), same real 2048² latent. Stock decoder peak physical footprint 3.02 GiB; buffer reuse 2.27 GiB, reproduced on repeat. All eight decoded PNGs were byte-identical. This is the decoder phase, not an end-to-end memory reduction.
+
+## MLX reference
+
+[Fixed-context, fixed-noise measurements](mlx-reference.json). Historical initial Rust DiT versus MLX DiT, 8 steps:
+
+| Resolution | Rust DiT | MLX DiT | RGB MAE (/255) |
+|---|---:|---:|---:|
+| 512×640 | 21.21 s | 4.59 s | 2.51 |
+| 768×960 | 25.11 s | 11.42 s | 4.37 |
+| 1024×1280 | 32.89 s | 22.73 s | 3.35 |
+
+This comparison predates later optimizations; MLX was faster in these runs. The MLX allocator peak and Rust physical footprint are different measures and are not directly compared. Current-engine comparative benchmarking remains on the roadmap.
+
+## Gallery reports
+
+[Garden](garden.json) · [Full body](fullbody-native.json) · [Astronomer 2K](astronomer-2k.json) · [Botanical alchemist](vae-memory.json) · [Progressive 4K](progressive4k.json) · [Fixed 4K with RoPE 768](fixed4k-position768.json).

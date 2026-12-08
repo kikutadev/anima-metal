@@ -1,6 +1,6 @@
 # 4K research
 
-Native generation at 3072×4096 and 4096² is an experimental research topic. The native model's training scale is much smaller. Fixed-grid generation can finish but currently duplicates limbs or fails to form a subject. No new 4K experiment is scheduled.
+4K is a research topic. Fixed-grid 3072×4096 generation can finish but currently duplicates limbs or fails to form a subject. Square 4096² progressive generation has also completed; stable high-quality direct generation remains unresolved.
 
 | Mode | Resolution | Wall time | Peak physical footprint |
 |---|---|---:|---:|

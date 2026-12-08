@@ -2,11 +2,10 @@
 
 Apple Silicon向けのAnima Turbo独立推論エンジン。Rustと手書きMetalカーネルだけで、文章入力からPNG保存まで実行します。MLX・MPS・Python・Swiftは推論時に不要です。
 
-![1024×1280の生成例](../examples/garden.png)
 
 ## 使い方
 
-Apple Silicon Mac、Xcode Command Line Tools、Rust/Cargoを用意し、`cargo build --release --locked` を実行します。検証済み実機はM1 Max 32GBです。モデル重みとトークナイザーは[英語READMEの取得表](README.md#quick-start)から別途取得してください。T5のモデル重みは不要です。T5 tokenizer.jsonの初回変換のみ任意のPythonスクリプトを利用できます。
+Apple Silicon Mac、Xcode Command Line Tools、Rust/Cargoを用意し、`cargo build --release --locked` を実行します。検証済み実機はM1 Max 32GBです。モデル重みとトークナイザーは[英語READMEの取得表](usage.md#quick-start)から別途取得してください。T5のモデル重みは不要です。T5 tokenizer.jsonの初回変換のみ任意のPythonスクリプトを利用できます。
 
 ```sh
 target/release/anima-metal generate \
@@ -61,6 +60,6 @@ target/release/anima-metal plan 3072 4096 8 --rope-reference=1536 --rope-spectra
 cargo test --release --locked
 ```
 
-[実測結果 ](../benchmarks/README.md)。3072×4096の固定解像度8stepは完走しましたが、人物が成立せず画質は不合格です。4Kの直接生成、段階生成、近似Attentionは研究機能であり、品質を保証する設定ではありません。CFG>1・参照画像制御は未実装。独立したRGB仕上げ処理 `finish` は利用できます。その他の実験設定は `--help` を参照してください。
+[実測結果](../benchmarks/README.md)。3072×4096の固定解像度8stepは完走しましたが、人物が成立せず画質は不合格です。4Kの直接生成、段階生成、近似Attentionは研究機能であり、品質を保証する設定ではありません。CFG>1・参照画像制御は未実装。独立したRGB仕上げ処理 `finish` は利用できます。その他の実験設定は `--help` を参照してください。
 
 [出典とライセンス](../NOTICES.md)。モデル重みは同梱しません。公開前に新規コードのライセンスを確定する必要があります。
