@@ -2,6 +2,38 @@
 
 Apple M1 Max, 32 GB. Generation time includes text, DiT, VAE and PNG saving; DiT and decoder comparisons are labeled separately. Memory uses the macOS lifetime peak physical footprint of each process; the full pipeline reports the largest phase. Historical timings were not load-controlled.
 
+## Controlled DiT comparison
+
+![DiT speed and memory with matched inputs and MLP precision](../assets/controlled-precision.svg)
+
+| MLP precision | Anima Metal DiT | MLX DiT | Anima Metal peak | MLX peak | RGB MAE vs own dense (native / MLX) |
+|---|---:|---:|---:|---:|---:|
+| 16-bit | 37.50 s | 32.26 s | 3.67 GiB | 4.84 GiB | 0 / 0 |
+| INT8 | 34.32 s | 36.29 s | 2.83 GiB | 4.02 GiB | 6.94 / 8.43 |
+| Selective INT4 | 35.03 s | 38.41 s | 2.48 GiB | 3.64 GiB | 32.77 / 38.08 |
+
+M1 Max, Turbo v1.1, 1024×1280, 8 Euler steps. Identical checkpoint, initial FP32 noise, BF16 text context, schedule and common VAE. MLX 0.32.4 / MFlux 0.24.0 use standard MLX kernels, FP16 attention/MLP and a 1 GiB allocator cache limit. Both engines quantize the same 56 MLP projections using groups of 64; the selective INT4 mode retains blocks 0, 1, 26 and 27 at INT8. Quantization formats and attention arithmetic still differ. The MLX configuration here is **not** the stock end-to-end CLI. Both peak values are macOS process lifetime physical footprint measured using proc_pid_rusage. Setup and decoding are excluded from the DiT times. One run per configuration, sequential under one GPU lease; cache and host load were not isolated. Native GPU command spans were 32.57, 32.61 and 33.29 s for dense, INT8 and INT4: the wall-clock quantization advantage in this pass does not establish a GPU-compute speedup.
+
+| | 16-bit | INT8 | Selective INT4 |
+|---|---|---|---|
+| Anima Metal | ![Dense](../examples/controlled-rust-16.png) | ![INT8](../examples/controlled-rust-8.png) | ![INT4](../examples/controlled-rust-4.png) |
+| MLX | ![Dense](../examples/controlled-mlx-16.png) | ![INT8](../examples/controlled-mlx-8.png) | ![INT4](../examples/controlled-mlx-4.png) |
+
+The common-input experiment also evaluated K=64 quantized tiling and one-projection FP16 staging. They produced bit-identical native latents and PNGs versus the existing quantized path, but increased DiT wall time (INT8: 34.32 → 35.22 s; INT4: 35.03 → 41.06 s). They remain opt-in research only; the default path is unchanged. The staging workspace is 32 MiB. The isolated projection benchmark uses real weights and five measured repeats; its apparent gains did not generalize to the full model.
+
+[Raw controlled report](controlled-precision-v11.json) · [Projection experiments](quant-projection-v11.json).
+
+To reproduce the controlled comparison, install MFlux 0.24.0 and MLX 0.32.4 and run:
+
+```sh
+python scripts/benchmark-mlx.py target/release/anima-metal \
+  QWEN_CHECKPOINT ANIMA_CHECKPOINT VAE_CHECKPOINT \
+  QWEN_TOKENIZER T5_TOKENIZER examples/prompt.txt output/controlled \
+  --width 1024 --height 1280 --steps 8 --repeats 2
+```
+
+The checkpoint must be in the upstream snapshot's split_files/diffusion_models directory. The runner alternates configuration order between repetitions and captures the same inputs and OS memory metric. Add `--adaptive` to reproduce the rejected experimental paths.
+
 ## Stock MFlux / MLX
 
 ![Anima Metal vs stock MLX](../assets/stock-mlx.svg)

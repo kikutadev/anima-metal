@@ -110,3 +110,19 @@ def quant_chart():
     a.append('<text x="28" y="422" font-size="15" fill="#b8c8d9">Same native preset · one run per configuration · quantization scopes differ</text></g></svg>')
     (ROOT/'assets'/'stock-quant.svg').write_text('\n'.join(a)+'\n')
 quant_chart()
+
+def controlled_chart():
+    runs=read('controlled-precision-v11')['runs']
+    a=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="Controlled DiT time and memory">','<rect width="960" height="440" rx="16" fill="#101c2a"/>','<g font-family="system-ui,sans-serif" fill="#f5f7fa">','<text x="28" y="40" font-size="26" font-weight="700">Controlled DiT comparison</text>','<text x="28" y="68" font-size="16" fill="#b8c8d9">1024 × 1280 · Turbo v1.1 · 8 steps · M1 Max</text>','<text x="260" y="111" font-size="19" font-weight="600">Peak memory (GiB)</text>','<text x="610" y="111" font-size="19" font-weight="600">DiT time (s)</text>']
+    for i,bits in enumerate((16,8,4)):
+        for j,(backend,name,color) in enumerate((('mlx','MLX','#8998aa'),('rust','Anima Metal','#43b79c'))):
+            r=next(r for r in runs if r['backend']==backend and r['bits']==bits and not r['adaptive'])
+            y=134+i*86+j*34
+            label=f'{name} '+('16-bit' if bits==16 else f'INT{bits}')
+            a.append(f'<text x="28" y="{y+18}" font-size="17">{label}</text>')
+            for x,v,maxval in ((260,r['memory']['peak_physical_footprint_bytes']/2**30,5),(610,r['denoise_seconds'],40)):
+                a.append(f'<rect x="{x}" y="{y}" width="{v/maxval*245:.2f}" height="24" rx="4" fill="{color}"/>')
+                a.append(f'<text x="{x+310}" y="{y+18}" text-anchor="end" font-size="17">{v:.2f}</text>')
+    a.append('<text x="28" y="422" font-size="15" fill="#b8c8d9">Shared context/noise/schedule · FP16 compute · MLP-only quantization · single runs</text></g></svg>')
+    (ROOT/'assets'/'controlled-precision.svg').write_text('\n'.join(a)+'\n')
+controlled_chart()

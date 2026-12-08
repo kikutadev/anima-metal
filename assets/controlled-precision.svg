@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="Controlled DiT time and memory">
+<rect width="960" height="440" rx="16" fill="#101c2a"/>
+<g font-family="system-ui,sans-serif" fill="#f5f7fa">
+<text x="28" y="40" font-size="26" font-weight="700">Controlled DiT comparison</text>
+<text x="28" y="68" font-size="16" fill="#b8c8d9">1024 × 1280 · Turbo v1.1 · 8 steps · M1 Max</text>
+<text x="260" y="111" font-size="19" font-weight="600">Peak memory (GiB)</text>
+<text x="610" y="111" font-size="19" font-weight="600">DiT time (s)</text>
+<text x="28" y="152" font-size="17">MLX 16-bit</text>
+<rect x="260" y="134" width="237.22" height="24" rx="4" fill="#8998aa"/>
+<text x="570" y="152" text-anchor="end" font-size="17">4.84</text>
+<rect x="610" y="134" width="197.60" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="152" text-anchor="end" font-size="17">32.26</text>
+<text x="28" y="186" font-size="17">Anima Metal 16-bit</text>
+<rect x="260" y="168" width="180.03" height="24" rx="4" fill="#43b79c"/>
+<text x="570" y="186" text-anchor="end" font-size="17">3.67</text>
+<rect x="610" y="168" width="229.67" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="186" text-anchor="end" font-size="17">37.50</text>
+<text x="28" y="238" font-size="17">MLX INT8</text>
+<rect x="260" y="220" width="197.16" height="24" rx="4" fill="#8998aa"/>
+<text x="570" y="238" text-anchor="end" font-size="17">4.02</text>
+<rect x="610" y="220" width="222.30" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="238" text-anchor="end" font-size="17">36.29</text>
+<text x="28" y="272" font-size="17">Anima Metal INT8</text>
+<rect x="260" y="254" width="138.52" height="24" rx="4" fill="#43b79c"/>
+<text x="570" y="272" text-anchor="end" font-size="17">2.83</text>
+<rect x="610" y="254" width="210.20" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="272" text-anchor="end" font-size="17">34.32</text>
+<text x="28" y="324" font-size="17">MLX INT4</text>
+<rect x="260" y="306" width="178.55" height="24" rx="4" fill="#8998aa"/>
+<text x="570" y="324" text-anchor="end" font-size="17">3.64</text>
+<rect x="610" y="306" width="235.28" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="324" text-anchor="end" font-size="17">38.41</text>
+<text x="28" y="358" font-size="17">Anima Metal INT4</text>
+<rect x="260" y="340" width="121.29" height="24" rx="4" fill="#43b79c"/>
+<text x="570" y="358" text-anchor="end" font-size="17">2.48</text>
+<rect x="610" y="340" width="214.56" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="358" text-anchor="end" font-size="17">35.03</text>
+<text x="28" y="422" font-size="15" fill="#b8c8d9">Shared context/noise/schedule · FP16 compute · MLP-only quantization · single runs</text></g></svg>

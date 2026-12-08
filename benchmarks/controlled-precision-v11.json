@@ -1,0 +1,726 @@
+{
+  "device": "Apple M1 Max",
+  "system_memory_bytes": 34359738368,
+  "model": "anima-turbo-v1.1.safetensors",
+  "checkpoint_sha256": "fba11953276b57edf59d1dc4f1857ac05aa079c56f982b4d7c20298d57d3f7eb",
+  "native_binary_sha256": "7bef60f06a66a141a02d779ae40bc89a0d9c8154f0712ac59e68f9587ae97265",
+  "prompt_sha256": "f29c4a279963f8905a7ac750b5a2d549c2e3cef69c1ab36b42d761bfe0b63a8b",
+  "width": 1024,
+  "height": 1280,
+  "steps": 8,
+  "reference": "MLX standard kernels, FP16 attention/MLP, BF16 residual; MLP-only group-64 quantization with same protected blocks; quantizer formats and attention arithmetic differ",
+  "mlx_cache_limit_bytes": 1073741824,
+  "mlx_version": "0.32.4",
+  "mflux_version": "0.24.0",
+  "context_sha256": "e159b0c609c82b7c5256fc49d4325a0f2dc3d82a181cc7cfe89245505e914015",
+  "noise_sha256": "1716007b9bed2e16caf13816f0c766742518131f5e0988e367299061c8dc48dd",
+  "sigma_schedule": [
+    1.0,
+    0.9545454382896423,
+    0.8999999761581421,
+    0.8333333134651184,
+    0.75,
+    0.6428571343421936,
+    0.5,
+    0.30000001192092896,
+    0.0
+  ],
+  "memory_metric": "macOS proc_pid_rusage lifetime physical footprint for both DiT processes",
+  "runs": [
+    {
+      "backend": "rust",
+      "bits": 16,
+      "adaptive": false,
+      "repeat": 0,
+      "denoise_seconds": 37.497399791,
+      "setup_seconds": 13.723446,
+      "process_wall_seconds": 51.30564099969342,
+      "memory": {
+        "peak_physical_footprint_bytes": 3945008464,
+        "peak_rss_bytes": 7636058112
+      },
+      "latent_sha256": "b98bf1e7aa51b13218ded084f7a0f8abff6a8f6a05d142d8398a1473eb80dcf1",
+      "quant_scratch_bytes": 0,
+      "execution_metrics": {
+        "commit_wait_ms": 35374.056539,
+        "dispatch_encode_ms": 36.0164110000001,
+        "dispatches": 5704,
+        "encoders": 112,
+        "gpu_command_ms": 32570.52521314472,
+        "timed_command_buffers": 112
+      },
+      "effective_settings": {
+        "block_chunk": 2,
+        "mlp_rows": 5120,
+        "fused_gelu": true,
+        "fused_residual": true,
+        "direct_attention": true,
+        "large_mlp_tiles": true,
+        "reuse_encoder": true,
+        "self_attention_pv": "fp32",
+        "sampler": "euler"
+      }
+    },
+    {
+      "backend": "mlx",
+      "bits": 16,
+      "adaptive": false,
+      "repeat": 0,
+      "denoise_seconds": 32.260638791136444,
+      "setup_seconds": 0.3592225410975516,
+      "process_wall_seconds": 34.53372104186565,
+      "memory": {
+        "peak_physical_footprint_bytes": 5198122560,
+        "peak_rss_bytes": 4031709184
+      },
+      "latent_sha256": "54d2610a2dbea78d4ad2e2e2b82aa4b38630f5be25486c32d0d93ffdf0178861",
+      "quantized_projections": []
+    },
+    {
+      "backend": "rust",
+      "bits": 8,
+      "adaptive": false,
+      "repeat": 0,
+      "denoise_seconds": 34.3182055,
+      "setup_seconds": 2.412165917,
+      "process_wall_seconds": 36.801297332625836,
+      "memory": {
+        "peak_physical_footprint_bytes": 3035368040,
+        "peak_rss_bytes": 5758091264
+      },
+      "latent_sha256": "6863438a4841478e6709f98702dba0c3360ea42d6ae8adbe1ef469bf79e56d80",
+      "quant_scratch_bytes": 0,
+      "execution_metrics": {
+        "commit_wait_ms": 33219.30249800001,
+        "dispatch_encode_ms": 10.885084000000091,
+        "dispatches": 5704,
+        "encoders": 112,
+        "gpu_command_ms": 32613.54912351817,
+        "timed_command_buffers": 112
+      },
+      "effective_settings": {
+        "block_chunk": 2,
+        "mlp_rows": 5120,
+        "fused_gelu": true,
+        "fused_residual": true,
+        "direct_attention": true,
+        "large_mlp_tiles": true,
+        "reuse_encoder": true,
+        "self_attention_pv": "fp32",
+        "sampler": "euler"
+      }
+    },
+    {
+      "backend": "rust",
+      "bits": 8,
+      "adaptive": true,
+      "repeat": 0,
+      "denoise_seconds": 35.217953083,
+      "setup_seconds": 2.377745375,
+      "process_wall_seconds": 37.66267120791599,
+      "memory": {
+        "peak_physical_footprint_bytes": 3034811008,
+        "peak_rss_bytes": 5757517824
+      },
+      "latent_sha256": "6863438a4841478e6709f98702dba0c3360ea42d6ae8adbe1ef469bf79e56d80",
+      "quant_scratch_bytes": 0,
+      "execution_metrics": {
+        "commit_wait_ms": 33973.165784000004,
+        "dispatch_encode_ms": 16.28233500000007,
+        "dispatches": 5704,
+        "encoders": 112,
+        "gpu_command_ms": 33064.721792005,
+        "timed_command_buffers": 112
+      },
+      "effective_settings": {
+        "block_chunk": 2,
+        "mlp_rows": 5120,
+        "fused_gelu": true,
+        "fused_residual": true,
+        "direct_attention": true,
+        "large_mlp_tiles": true,
+        "reuse_encoder": true,
+        "self_attention_pv": "fp32",
+        "sampler": "euler"
+      }
+    },
+    {
+      "backend": "mlx",
+      "bits": 8,
+      "adaptive": false,
+      "repeat": 0,
+      "denoise_seconds": 36.29405208397657,
+      "setup_seconds": 0.3809093749150634,
+      "process_wall_seconds": 38.239160833880305,
+      "memory": {
+        "peak_physical_footprint_bytes": 4320431272,
+        "peak_rss_bytes": 2722299904
+      },
+      "latent_sha256": "637fb8a977bc8e69e1c3ef898bb42402e1b8e19146f18fa5c0fb4c00584ec5d9",
+      "quantized_projections": [
+        [
+          "blocks.27.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.27.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.26.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.26.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.25.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.25.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.24.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.24.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.23.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.23.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.22.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.22.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.21.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.21.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.20.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.20.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.19.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.19.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.18.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.18.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.17.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.17.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.16.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.16.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.15.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.15.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.14.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.14.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.13.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.13.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.12.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.12.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.11.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.11.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.10.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.10.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.9.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.9.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.8.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.8.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.7.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.7.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.6.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.6.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.5.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.5.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.4.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.4.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.3.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.3.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.2.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.2.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.1.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.1.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.0.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.0.mlp.layer1",
+          8
+        ]
+      ]
+    },
+    {
+      "backend": "rust",
+      "bits": 4,
+      "adaptive": false,
+      "repeat": 0,
+      "denoise_seconds": 35.030397792,
+      "setup_seconds": 2.17173725,
+      "process_wall_seconds": 37.25862958282232,
+      "memory": {
+        "peak_physical_footprint_bytes": 2657847672,
+        "peak_rss_bytes": 5758222336
+      },
+      "latent_sha256": "7810e7193a9ca1414fc8dba38512fc3c9b5b948c2d700a30ab30b888b9ad87f3",
+      "quant_scratch_bytes": 0,
+      "execution_metrics": {
+        "commit_wait_ms": 33818.859251999995,
+        "dispatch_encode_ms": 11.079973000000068,
+        "dispatches": 5704,
+        "encoders": 112,
+        "gpu_command_ms": 33292.77183301747,
+        "timed_command_buffers": 112
+      },
+      "effective_settings": {
+        "block_chunk": 2,
+        "mlp_rows": 5120,
+        "fused_gelu": true,
+        "fused_residual": true,
+        "direct_attention": true,
+        "large_mlp_tiles": true,
+        "reuse_encoder": true,
+        "self_attention_pv": "fp32",
+        "sampler": "euler"
+      }
+    },
+    {
+      "backend": "rust",
+      "bits": 4,
+      "adaptive": true,
+      "repeat": 0,
+      "denoise_seconds": 41.057375875,
+      "setup_seconds": 2.149714125,
+      "process_wall_seconds": 43.495883541647345,
+      "memory": {
+        "peak_physical_footprint_bytes": 2690501080,
+        "peak_rss_bytes": 5757222912
+      },
+      "latent_sha256": "7810e7193a9ca1414fc8dba38512fc3c9b5b948c2d700a30ab30b888b9ad87f3",
+      "quant_scratch_bytes": 33554432,
+      "execution_metrics": {
+        "commit_wait_ms": 38624.00504999999,
+        "dispatch_encode_ms": 34.45648299999994,
+        "dispatches": 5896,
+        "encoders": 112,
+        "gpu_command_ms": 34797.36504238099,
+        "timed_command_buffers": 112
+      },
+      "effective_settings": {
+        "block_chunk": 2,
+        "mlp_rows": 5120,
+        "fused_gelu": true,
+        "fused_residual": true,
+        "direct_attention": true,
+        "large_mlp_tiles": true,
+        "reuse_encoder": true,
+        "self_attention_pv": "fp32",
+        "sampler": "euler"
+      }
+    },
+    {
+      "backend": "mlx",
+      "bits": 4,
+      "adaptive": false,
+      "repeat": 0,
+      "denoise_seconds": 38.41307350015268,
+      "setup_seconds": 0.3320758752524853,
+      "process_wall_seconds": 41.08578916685656,
+      "memory": {
+        "peak_physical_footprint_bytes": 3912616840,
+        "peak_rss_bytes": 2686730240
+      },
+      "latent_sha256": "cc7ca39d52d6d50ea8ed867ee394db52d926c97a80d1a29b4b8e543b30751d67",
+      "quantized_projections": [
+        [
+          "blocks.27.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.27.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.26.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.26.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.25.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.25.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.24.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.24.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.23.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.23.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.22.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.22.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.21.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.21.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.20.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.20.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.19.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.19.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.18.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.18.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.17.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.17.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.16.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.16.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.15.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.15.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.14.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.14.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.13.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.13.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.12.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.12.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.11.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.11.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.10.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.10.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.9.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.9.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.8.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.8.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.7.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.7.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.6.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.6.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.5.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.5.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.4.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.4.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.3.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.3.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.2.mlp.layer2",
+          4
+        ],
+        [
+          "blocks.2.mlp.layer1",
+          4
+        ],
+        [
+          "blocks.1.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.1.mlp.layer1",
+          8
+        ],
+        [
+          "blocks.0.mlp.layer2",
+          8
+        ],
+        [
+          "blocks.0.mlp.layer1",
+          8
+        ]
+      ]
+    }
+  ],
+  "images": {
+    "rust-16": "ebb63dfb2a547d939740e007112b596579668f67eaf780421058723b8f600fc7",
+    "mlx-16": "fbc1ddb2b146253a398e442a39fd727ddd381eeb6127fa236ac71aaf813d7162",
+    "rust-8": "6e463fa94c16eafecbbcea09ea40329174f84cf58ac37a334a580cffb732ebf8",
+    "rust-8-adaptive": "6e463fa94c16eafecbbcea09ea40329174f84cf58ac37a334a580cffb732ebf8",
+    "mlx-8": "e147ae1dfb5a677a98370c796383531c0cfacaafec17f817498c1325a6331bc0",
+    "rust-4": "2ac7af7359b15d88678f34dba70b3d5328cd3c0a843abde9b18530ca848ebc27",
+    "rust-4-adaptive": "2ac7af7359b15d88678f34dba70b3d5328cd3c0a843abde9b18530ca848ebc27",
+    "mlx-4": "c953f230ee1661ce56ca73347e4b869a1b219dc95c0a08039a12e1423d9909ac"
+  },
+  "common_decoder_rgb_mae": {
+    "rust-16": 0.0,
+    "mlx-16": 0.0,
+    "rust-8": 6.940646171569824,
+    "rust-8-adaptive": 6.940646171569824,
+    "rust-8-adaptive_vs_tile": 0.0,
+    "mlx-8": 8.429041862487793,
+    "rust-4": 32.767765045166016,
+    "rust-4-adaptive": 32.767765045166016,
+    "rust-4-adaptive_vs_tile": 0.0,
+    "mlx-4": 38.084964752197266
+  },
+  "engine_commit": "cc6f9d4",
+  "runner_commit": "ea76cb8",
+  "runs_per_configuration": 1,
+  "limitations": [
+    "Single run per configuration; cache and host load not controlled",
+    "Identical initial noise/context and sigma schedule; quantizer formats and attention arithmetic differ",
+    "DiT-only memory and time; common VAE decoded separately"
+  ]
+}
