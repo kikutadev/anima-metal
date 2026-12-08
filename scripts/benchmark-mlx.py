@@ -80,8 +80,8 @@ def mlx_run(args):
     trace = []
     for i in range(steps):
         t = time.monotonic()
-        v = model(x, mx.array([sigmas[i]], dtype=mx.float32), ctx).astype(mx.float32)
-        x = x + mx.array(sigmas[i+1]-sigmas[i], dtype=mx.float32)*v
+        v = model(x, mx.array([float(sigmas[i])], dtype=mx.float32), ctx).astype(mx.float32)
+        x = x + mx.array(float(sigmas[i+1]-sigmas[i]), dtype=mx.float32)*v
         mx.eval(x)
         trace.append(time.monotonic()-t)
     elapsed = time.monotonic()-start
