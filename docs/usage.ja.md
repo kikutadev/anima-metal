@@ -22,7 +22,7 @@ target/release/anima-metal generate \
 
 ## 統合設定
 
-`--preset=exact` で非量子化の融合演算、Attentionの直接配置と64-queryタイル、大きなMLPタイル、GPU命令エンコーダー再利用、VAEの最適化をまとめて選択します。近似精度の設定とは併用不可。実験設定であり標準ではありません。JSONでGPU実行区間、CPU命令準備時間、全工程時間を区別します。
+`--preset=exact` で融合演算、Attentionの直接配置と64-queryタイル、大きなMLPタイル、GPU命令エンコーダー再利用、VAEの最適化をまとめて選択します。AttentionのFP32集約を維持し、`--mlp-bits=8` または `--mlp-bits=4` とも併用できます。重みの量子化自体は近似です。実験設定であり標準ではありません。JSONでGPU実行区間、CPU命令準備時間、全工程時間を区別します。
 
 ## ネガティブ条件制御（実験）
 

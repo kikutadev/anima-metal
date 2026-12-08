@@ -1267,6 +1267,140 @@ fn spatial_pool_matches_cpu() -> Result<()> {
 }
 
 use super::*;
+
+#[test]
+fn quantized_fused_epilogues_match_unfused() -> Result<()> {
+    let g = Gpu::new_for("dit")?;
+    // Partial M/N tiles and multiple quantization groups.
+    let (m, n, k) = (137usize, 80usize, 128usize);
+    let input: Vec<u16> = (0..m * k)
+        .map(|i| f16::from_f32(((i * 13 % 31) as f32 - 15.) / 64.).to_bits())
+        .collect();
+    let weights: Vec<u16> = (0..n * k)
+        .map(|i| bf16::from_f32(((i * 17 % 29) as f32 - 14.) / 32.).to_bits())
+        .collect();
+    let a = g.data(bytes(&input));
+    let w = g.data(bytes(&weights));
+    let lut = g.data(bytes(&gelu_lut()));
+    let mut modv = vec![0u16; 3 * n];
+    for i in 0..n {
+        modv[2 * n + i] = bf16::from_f32((i % 7) as f32 / 8. - 0.25).to_bits();
+    }
+    let modb = g.data(bytes(&modv));
+    let initial: Vec<u16> = (0..m * n)
+        .map(|i| bf16::from_f32((i % 19) as f32 / 16. - 0.5).to_bits())
+        .collect();
+    let shape = [m as u32, n as u32, k as u32];
+    for bits in [4, 8] {
+        let q = g.alloc(n * k * bits / 8);
+        let scales = g.alloc(n * k / 64 * 2);
+        let offsets = g.alloc(n * k / 64 * 2);
+        let c = g.q.new_command_buffer();
+        if bits == 4 {
+            g.dispatch(
+                c,
+                "quantize_i4",
+                &[&w, &q, &scales, &offsets],
+                &[],
+                size(n * k / 64, 1),
+                32,
+                true,
+            );
+        } else {
+            g.dispatch(
+                c,
+                "quantize_i8",
+                &[&w, &q, &scales],
+                &[],
+                size(n * k / 64, 1),
+                32,
+                true,
+            );
+        }
+        g.finish(c)?;
+        let raw = g.alloc(m * n * 2);
+        let c = g.q.new_command_buffer();
+        if bits == 4 {
+            g.dispatch(
+                c,
+                "gemm_i4",
+                &[&a, &q, &raw, &scales, &offsets],
+                &[&shape],
+                size(n.div_ceil(64), m.div_ceil(64)),
+                128,
+                true,
+            );
+        } else {
+            g.dispatch(
+                c,
+                "gemm_i8",
+                &[&a, &q, &raw, &scales],
+                &[&shape],
+                size(n.div_ceil(64), m.div_ceil(64)),
+                128,
+                true,
+            );
+        }
+        g.finish(c)?;
+        let ref_res = g.data(bytes(&initial));
+        let ref_gelu = g.alloc(m * n * 2);
+        let raw_words = unsafe { std::slice::from_raw_parts(raw.contents().cast::<u16>(), m * n) };
+        let gelu_words = gelu_lut();
+        let expected: Vec<u16> = raw_words.iter().map(|&v| gelu_words[v as usize]).collect();
+        let c = g.q.new_command_buffer();
+        g.dispatch(
+            c,
+            "residual",
+            &[&ref_res, &raw, &modb],
+            &[&[m as u32, n as u32]],
+            size(m * n, 1),
+            256,
+            false,
+        );
+        g.finish(c)?;
+        let expected_res =
+            unsafe { std::slice::from_raw_parts(ref_res.contents().cast::<u16>(), m * n) };
+        let offs = if bits == 4 { &offsets } else { &scales };
+        for large in [false, true] {
+            let suffix = if large { "_large" } else { "" };
+            let rows = if large { 128 } else { 64 };
+            let threads = if large { 256 } else { 128 };
+            let grid = size(n.div_ceil(64), m.div_ceil(rows));
+            let res = g.data(bytes(&initial));
+            let c = g.q.new_command_buffer();
+            g.dispatch(
+                c,
+                &format!("gemm_i{bits}_gelu{suffix}"),
+                &[&a, &q, &ref_gelu, &scales, offs, &lut],
+                &[&shape],
+                grid,
+                threads,
+                true,
+            );
+            g.dispatch(
+                c,
+                &format!("gemm_i{bits}_residual{suffix}"),
+                &[&a, &q, &res, &scales, offs, &modb],
+                &[&shape],
+                grid,
+                threads,
+                true,
+            );
+            g.finish(c)?;
+            assert_eq!(
+                unsafe { std::slice::from_raw_parts(ref_gelu.contents().cast::<u16>(), m * n) },
+                expected.as_slice(),
+                "GELU bits={bits} large={large}"
+            );
+            assert_eq!(
+                unsafe { std::slice::from_raw_parts(res.contents().cast::<u16>(), m * n) },
+                expected_res,
+                "residual bits={bits} large={large}"
+            );
+        }
+    }
+    Ok(())
+}
 #[test]
 fn seed_list_validation() {
     assert_eq!(

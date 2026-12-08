@@ -148,6 +148,24 @@ impl MlpWeight {
         output_offset: usize,
         lut: Option<&Buffer>,
     ) {
+        if let Some(lut) = lut {
+            if !matches!(self, Self::Dense(_)) {
+                self.quantized_epilogue(
+                    g,
+                    c,
+                    x,
+                    y,
+                    m,
+                    n,
+                    k,
+                    input_offset,
+                    output_offset,
+                    lut,
+                    false,
+                );
+                return;
+            }
+        }
         let shape = [m as u32, n as u32, k as u32];
         let large = g.large_tiles && m >= 4096 && matches!(self, Self::Dense(_));
         let wide = large && g.mlp_wide && lut.is_some();
@@ -226,6 +244,51 @@ impl MlpWeight {
                 true,
             ),
         }
+    }
+    pub(crate) fn quantized_epilogue(
+        &self,
+        g: &Gpu,
+        c: &CommandBufferRef,
+        x: &Buffer,
+        y: &Buffer,
+        m: usize,
+        n: usize,
+        k: usize,
+        input_offset: usize,
+        output_offset: usize,
+        epilogue: &Buffer,
+        residual: bool,
+    ) {
+        let (packed, scales, offsets, q4) = match self {
+            Self::I4 {
+                packed,
+                scales,
+                offsets,
+            } => (packed, scales, offsets, true),
+            Self::I8 { packed, scales } => (packed, scales, scales, false),
+            Self::Dense(_) => unreachable!("quantized epilogue requires packed weights"),
+        };
+        let large = g.large_tiles && m >= 4096;
+        let name = match (q4, residual, large) {
+            (false, false, false) => "gemm_i8_gelu",
+            (false, false, true) => "gemm_i8_gelu_large",
+            (false, true, false) => "gemm_i8_residual",
+            (false, true, true) => "gemm_i8_residual_large",
+            (true, false, false) => "gemm_i4_gelu",
+            (true, false, true) => "gemm_i4_gelu_large",
+            (true, true, false) => "gemm_i4_residual",
+            (true, true, true) => "gemm_i4_residual_large",
+        };
+        g.dispatch_offsets(
+            c,
+            name,
+            &[x, packed, y, scales, offsets, epilogue],
+            &[input_offset, 0, output_offset],
+            &[&[m as u32, n as u32, k as u32]],
+            size(n.div_ceil(64), m.div_ceil(if large { 128 } else { 64 })),
+            if large { 256 } else { 128 },
+            true,
+        );
     }
 }
 pub(crate) struct Block {

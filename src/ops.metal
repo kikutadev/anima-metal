@@ -370,6 +370,22 @@ kernel void gemm_i8_wide(device const ushort* a [[buffer(0)]],device const ushor
     threadgroup half av[64*40],bv[64*40];
     gemm_impl<half,false,true,32,true,false>(a,b,out,s,g,tid,sg,lane,av,bv,scales);
 }
+// Fused W4/W8A16 MLP. Same FP32 accumulation and rounded FP16 epilogues
+// as dense GEMM; unpack into the current shared-memory tile only.
+#define QUANT_EPILOGUE(NAME,Q,Q4,GELU,RES,SM) \
+kernel void NAME(device const ushort* a [[buffer(0)]],device const ushort* b [[buffer(1)]],device ushort* out [[buffer(2)]],device const half* scales [[buffer(3)]],device const half* offsets [[buffer(4)]],device const ushort* epilogue [[buffer(5)]],constant GemmShape& s [[buffer(6)]],uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]) { \
+    threadgroup half av[SM*32*40],bv[64*40]; \
+    gemm_impl<half,false,Q,32,true,false,GELU,Q4,RES,false,SM,2>(a,b,out,s,g,tid,sg,lane,av,bv,scales,GELU?epilogue:nullptr,offsets,RES?epilogue:nullptr); \
+}
+QUANT_EPILOGUE(gemm_i8_gelu,true,false,true,false,2)
+QUANT_EPILOGUE(gemm_i8_gelu_large,true,false,true,false,4)
+QUANT_EPILOGUE(gemm_i8_residual,true,false,false,true,2)
+QUANT_EPILOGUE(gemm_i8_residual_large,true,false,false,true,4)
+QUANT_EPILOGUE(gemm_i4_gelu,false,true,true,false,2)
+QUANT_EPILOGUE(gemm_i4_gelu_large,false,true,true,false,4)
+QUANT_EPILOGUE(gemm_i4_residual,false,true,false,true,2)
+QUANT_EPILOGUE(gemm_i4_residual_large,false,true,false,true,4)
+#undef QUANT_EPILOGUE
 // Small vector projection for AdaLN/time embedding. FP32 dot product, BF16 output.
 kernel void gemv_bf(device const ushort* a [[buffer(0)]],device const ushort* b [[buffer(1)]],device ushort* out [[buffer(2)]],constant GemmShape& s [[buffer(3)]],uint row [[threadgroup_position_in_grid]],uint lane [[thread_index_in_simdgroup]]){
     float z=0;for(uint i=lane;i<s.k;i+=32)z+=bf(a[i])*bf(b[row*s.k+i]);z=simd_sum(z);if(lane==0)out[row]=to_bf(z);

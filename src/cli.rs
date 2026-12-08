@@ -305,11 +305,9 @@ pub(crate) fn run() -> Result<()> {
             );
             if flag != "--preset=mixed" {
                 ensure!(
-                    !args.iter().any(|a| a == "--half-pv"
-                        || (a.starts_with("--mlp-bits=") && a != "--mlp-bits=16"))
-                        && std::env::var("ANIMA_HALF_PV").as_deref() != Ok("1")
-                        && std::env::var("ANIMA_MLP_BITS").as_deref().unwrap_or("16") == "16",
-                    "--preset=exact requires dense 16-bit weights and FP32 attention aggregation"
+                    !args.iter().any(|a| a == "--half-pv")
+                        && std::env::var("ANIMA_HALF_PV").as_deref() != Ok("1"),
+                    "exact/pooled requires FP32 attention aggregation"
                 );
                 if flag == "--preset=exact" {
                     ensure!(

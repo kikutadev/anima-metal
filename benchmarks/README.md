@@ -29,7 +29,9 @@ M1 Max, 32 GB; Turbo v1.1, 8 steps, guidance 1, seed 42117, no quantization. Two
 
 2048×2048 — Anima Metal (left) · MFlux / MLX (right).
 
-### Quantized configurations
+### Historical quantized configurations (different presets)
+
+The previous measurements below used the dense Exact preset only for 16-bit. They must not be interpreted as an isolated quantization comparison. The current CLI accepts Exact with all MLP precisions; the replacement matched-settings benchmark is in progress.
 
 ![Dense and quantized memory and timing](../assets/stock-quant.svg)
 

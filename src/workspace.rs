@@ -79,11 +79,7 @@ impl Work {
             k: a(m.max(s) * D),
             v: a(m.max(s) * D),
             y: a(if g.direct_attention { 1 } else { m * D }),
-            z: a(if g.fuse_residual && g.dense_mlp {
-                1
-            } else {
-                m * D
-            }),
+            z: a(if g.fuse_residual { 1 } else { m * D }),
             ff: a(mlp_rows * MLP),
             mlp_rows,
             gelu: g.data(bytes(&gelu_lut())),
@@ -940,7 +936,7 @@ impl Work {
         for start in (0..self.m).step_by(self.mlp_rows) {
             let rows = (self.m - start).min(self.mlp_rows);
             let offset = start * D * 2;
-            let fuse = g.fuse_gelu && matches!(&b.mlp1, MlpWeight::Dense(_));
+            let fuse = g.fuse_gelu;
             sorted_up.as_ref().unwrap_or(&b.mlp1).linear(
                 g,
                 c,
@@ -1043,6 +1039,10 @@ impl Work {
                 } else {
                     self.project_residual(g, c, &self.ff, w, rows, MLP, offset);
                 }
+            } else if g.fuse_residual {
+                b.mlp2.quantized_epilogue(
+                    g, c, &self.ff, &self.x, rows, D, MLP, 0, offset, &self.mod2, true,
+                );
             } else {
                 b.mlp2
                     .linear(g, c, &self.ff, &self.z, rows, D, MLP, 0, offset, None);
@@ -1051,7 +1051,7 @@ impl Work {
                 self.bounded_cut(g, c, 2, None)?;
             }
         }
-        if !g.fuse_residual || !matches!(&b.mlp2, MlpWeight::Dense(_)) {
+        if !g.fuse_residual {
             self.residual(g, c);
         }
         self.profile_cut(g, c, 2)?;

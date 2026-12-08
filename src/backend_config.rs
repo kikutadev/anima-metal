@@ -56,7 +56,6 @@ pub(crate) struct BackendOptions {
     pub(crate) direct_v: bool,
     pub(crate) qkv_tile: usize,
     pub(crate) mlp_rows: usize,
-    pub(crate) dense_mlp: bool,
     pub(crate) mlp_wide: bool,
     pub(crate) large_tiles: bool,
     pub(crate) profile_self: bool,
@@ -103,7 +102,6 @@ impl BackendOptions {
             mlp_rows == 0 || (mlp_rows >= 64 && mlp_rows % 64 == 0 && mlp_rows <= 16384),
             "MLP rows must be 0 or a multiple of 64 (64–16384)"
         );
-        let dense_mlp = env.var("ANIMA_MLP_BITS").as_deref().unwrap_or("16") == "16";
         Ok(Self {
             final_hybrid_every: env
                 .var("ANIMA_FINAL_HYBRID_EVERY")
@@ -141,7 +139,6 @@ impl BackendOptions {
                 .unwrap_or_else(|_| "0".into())
                 .parse()?,
             mlp_rows: mlp_rows,
-            dense_mlp: dense_mlp,
             mlp_wide: env.var("ANIMA_MLP_WIDE").as_deref() == Ok("1"),
             large_tiles: env.var("ANIMA_LARGE_TILES").as_deref() == Ok("1"),
             profile_self: env.var("ANIMA_PROFILE_SELF").as_deref() == Ok("1"),

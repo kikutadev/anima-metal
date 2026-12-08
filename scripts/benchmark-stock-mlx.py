@@ -60,7 +60,8 @@ def main():
     result={"device":subprocess.check_output(["sysctl","-n","machdep.cpu.brand_string"],text=True).strip(),
             "system_memory_bytes":int(subprocess.check_output(["sysctl","-n","hw.memsize"])),
             "checkpoint":dit.name,"checkpoint_sha256":sha(dit),"prompt_sha256":sha(a.prompt),
-            "native_binary_sha256":sha(a.exe),"width":a.width,"height":a.height,
+            "native_binary_sha256":sha(a.exe),"text_encoder_sha256":sha(qwen),"vae_sha256":sha(vae),
+            "native_preset":"exact","width":a.width,"height":a.height,
             "steps":a.steps,"seed":a.seed,"guidance":1,"mlx_quantize":a.mlx_quantize,
             "rust_mlp_bits":a.rust_mlp_bits,"rng":"different random streams",
             "memory_metric":"MFlux process peak physical footprint from time -l; native largest sequential stage from pipeline JSON; not system peak",
@@ -81,10 +82,7 @@ def main():
             else:
                 command=[a.exe,"generate",qwen,dit,vae,a.qwen_tokenizer,a.t5_tokenizer,a.prompt,
                          a.width,a.height,a.steps,a.seed,image]
-                if a.rust_mlp_bits==16:
-                    command.append("--preset=exact")
-                else:
-                    command.append(f"--mlp-bits={a.rust_mlp_bits}")
+                command.extend(["--preset=exact", f"--mlp-bits={a.rust_mlp_bits}"])
                 if max(a.width,a.height)>=2048:
                     command.extend(["--block-chunk=1","--mlp-rows=4096"])
             print(f"{label}: {a.width}x{a.height}",flush=True)
@@ -96,7 +94,19 @@ def main():
                     d=json.loads(image.with_suffix(".json").read_text())
                     run["peak_physical_footprint_bytes"]=d["peak_stage_physical_footprint_bytes"]
                     run["pipeline_seconds"]=d["total_seconds"]
-                    run["denoise_seconds"]=d["denoise"]["denoise_seconds"]
+                    denoise=d["denoise"]
+                    run["denoise_seconds"]=denoise["denoise_seconds"]
+                    run["setup_seconds"]=denoise["setup_seconds"]
+                    keys=("mlp_bits","block_chunk","mlp_rows","fused_gelu","fused_residual","direct_attention",
+                          "direct_v","large_mlp_tiles","reuse_encoder","self_attention_pv","sampler",
+                          "context_tokens","self_attention_simdgroups")
+                    run["effective_settings"]={key:denoise[key] for key in keys}
+                    run["execution_metrics"]=denoise["execution_metrics"]
+                    if (denoise["mlp_bits"]!=a.rust_mlp_bits or
+                        not all(denoise[key] for key in ("fused_gelu","fused_residual","direct_attention",
+                                                        "direct_v","large_mlp_tiles","reuse_encoder")) or
+                        denoise["self_attention_pv"]!="fp32"):
+                        raise RuntimeError(f"unexpected native settings: {run['effective_settings']}")
                 else:
                     d=json.loads(image.with_suffix(".metadata.json").read_text())
                     run["peak_physical_footprint_bytes"]=run["time_peak_footprint_bytes"]
@@ -104,6 +114,8 @@ def main():
                     run["precision"]=d.get("precision")
                     run["reported_quantize"]=d.get("quantize")
                     run["generation_seconds"]=d.get("generation_time_seconds")
+                    if d.get("quantize")!=a.mlx_quantize:
+                        raise RuntimeError(f"unexpected MLX quantization: {d.get('quantize')}")
             result["runs"].append(run)
             save()
             print(json.dumps(run),flush=True)
