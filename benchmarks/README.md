@@ -6,19 +6,40 @@ Apple M1 Max, 32 GB. Generation time includes text, DiT, VAE and PNG saving; DiT
 
 ![Anima Metal vs stock MLX](../assets/stock-mlx.svg)
 
-| Backend | End-to-end wall time | Peak physical footprint |
-|---|---:|---:|
-| MFlux 0.24.0 / MLX 0.32.4 (default) | 53.87 s | 24.00 GiB |
-| Anima Metal (Exact preset) | 48.28 s | 3.67 GiB |
+| Resolution | Backend | End-to-end wall time | Peak physical footprint |
+|---|---|---:|---:|
+| 1024×1280 | MFlux / MLX (default) | 53.87 s | 24.00 GiB |
+| 1024×1280 | Anima Metal (Exact) | 48.28 s | 3.67 GiB |
+| 2048×2048 | MFlux / MLX (default) | 222.88 s | 31.91 GiB |
+| 2048×2048 | Anima Metal (Exact) | 213.23 s | 3.94 GiB |
 
-M1 Max, 32 GB; Turbo v1.1, 1024×1280, 8 steps, guidance 1, seed 42117, no quantization. One sequential run per backend, MFlux first, model files cached. MFlux uses its default BF16 precision and memory settings; no low-RAM mode, custom kernels or FP16 compute override. Timing includes model loading and PNG saving, excluding queue time. Memory is the macOS peak physical footprint of the MFlux process (time -l) and the largest sequential Rust stage (proc_pid_rusage), not whole-system peak. The same seed produces different noise streams; this is a user-facing comparison, not an exact numerical equivalence test. [Raw measurements and settings](stock-mlx-v11.json).
+M1 Max, 32 GB; Turbo v1.1, 8 steps, guidance 1, seed 42117, no quantization. One sequential run per backend at each resolution, MFlux first at 1024×1280 and Rust first at 2048×2048. Model files cached; native 2K uses block-chunk=1 and mlp-rows=4096. MFlux uses its default BF16 precision and memory settings; no low-RAM mode, custom kernels or FP16 compute override. Timing includes model loading and PNG saving, excluding queue time. Memory is the macOS peak physical footprint of the MFlux process (time -l) and the largest sequential Rust stage (proc_pid_rusage), not whole-system peak. The same seed produces different noise streams; this is a user-facing comparison, not an exact numerical equivalence test. Raw measurements: [1024×1280](stock-mlx-v11.json) · [2048×2048](stock-mlx-2k-v11.json).
 
 <p align="center">
 <a href="../examples/stock-rust.png"><img src="../examples/stock-rust.png" width="48%" alt="Anima Metal"></a>
 <a href="../examples/stock-mlx.png"><img src="../examples/stock-mlx.png" width="48%" alt="MFlux / MLX"></a>
 </p>
 
-Anima Metal (left) · MFlux / MLX (right).
+1024×1280 — Anima Metal (left) · MFlux / MLX (right).
+
+<p align="center">
+<a href="../examples/stock-2k-rust.png"><img src="../examples/stock-2k-rust.png" width="48%" alt="Anima Metal, 2048×2048"></a>
+<a href="../examples/stock-2k-mlx.png"><img src="../examples/stock-2k-mlx.png" width="48%" alt="MFlux / MLX, 2048×2048"></a>
+</p>
+
+2048×2048 — Anima Metal (left) · MFlux / MLX (right).
+
+### Reproduce the CLI comparison
+
+Install MFlux 0.24.0 and MLX 0.32.4 in a separate Python environment. Run on an idle Mac with a local upstream Anima snapshot containing Turbo v1.1, Qwen and VAE. Tokenizer assets for the native engine are described in [setup](../docs/usage.md#quick-start). MFlux loads its own tokenizers.
+
+```sh
+python scripts/benchmark-stock-mlx.py target/release/anima-metal \
+  ANIMA_SNAPSHOT QWEN_TOKENIZER T5_TOKENIZER examples/prompt.txt output/stock-comparison \
+  --width 1024 --height 1280 --repeats 2
+```
+
+The script alternates run order, saves each completed result, captures OS memory and includes model loading and PNG saving. Use `--width 2048 --height 2048` for 2K. Optional `--mlx-quantize 4` and `--rust-mlp-bits 4` select different quantization schemes, not bit-equivalent weights. Do not interpret equal nominal bit labels as equal quality.
 
 ## Generated artwork
 

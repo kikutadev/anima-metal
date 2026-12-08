@@ -59,3 +59,26 @@ def mlx_chart():
     a.append('<text x="28" y="374" font-size="17" fill="#bdcddd">Fixed context and noise · Predates later Metal optimizations</text></g></svg>')
     (ROOT/'assets/mlx-historical.svg').write_text('\n'.join(a)+'\n')
 mlx_chart()
+
+# End-to-end comparison, generated from the public raw reports.
+def stock_chart():
+    pairs=[('1024 × 1280',read('stock-mlx-v11')),('2048 × 2048',read('stock-mlx-2k-v11'))]
+    a=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" role="img" aria-label="Anima Metal versus MFlux MLX memory and time">','<rect width="960" height="450" rx="16" fill="#101c2a"/>','<g font-family="system-ui,sans-serif" fill="#f5f7fa">','<text x="28" y="40" font-size="26" font-weight="700">Anima Metal vs MFlux / MLX</text>','<text x="28" y="67" font-size="17" fill="#b8c8d9">M1 Max · Turbo v1.1 · 8 steps · no quantization</text>','<rect x="28" y="86" width="14" height="14" rx="3" fill="#8998aa"/><text x="50" y="98" font-size="16">MLX (default)</text>','<rect x="210" y="86" width="14" height="14" rx="3" fill="#43b79c"/><text x="232" y="98" font-size="16">Anima Metal (Exact)</text>']
+    for col,(title,unit,maximum) in enumerate([('Peak physical memory','GiB',32),('End-to-end time','s',230)]):
+        x=28+col*465
+        a.append(f'<text x="{x}" y="143" font-size="21" font-weight="600">{title}</text>')
+        for i,(size,r) in enumerate(pairs):
+            y=175+i*118
+            if col==0:
+                vals=[r['mlx']['os_time']['time_peak_footprint_bytes']/2**30,r['rust']['pipeline_report']['peak_stage_physical_footprint_bytes']/2**30]
+            else:
+                vals=[r[n]['os_time']['wall_seconds'] for n in ('mlx','rust')]
+            a.append(f'<text x="{x}" y="{y}" font-size="17">{size}</text>')
+            for j,v in enumerate(vals):
+                yy=y+13+j*29
+                a.append(f'<rect x="{x}" y="{yy}" width="{v/maximum*318:.2f}" height="23" rx="4" fill="{["#8998aa","#43b79c"][j]}"/>')
+                a.append(f'<text x="{x+431}" y="{yy+18}" text-anchor="end" font-size="17">{v:.2f} {unit}</text>')
+            a.append(f'<text x="{x+431}" y="{y+88}" text-anchor="end" font-size="16" font-weight="600" fill="#77dabb">−{(1-vals[1]/vals[0])*100:.1f}%</text>')
+    a.append('<text x="28" y="424" font-size="15" fill="#b8c8d9">Single runs at each resolution · peak process footprint, not whole-system memory</text></g></svg>')
+    (ROOT/'assets'/'stock-mlx.svg').write_text('\n'.join(a)+'\n')
+stock_chart()
