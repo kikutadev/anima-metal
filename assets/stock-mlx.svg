@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="340" viewBox="0 0 960 340">
+<rect width="960" height="340" rx="16" fill="#101c2a"/>
+<g font-family="system-ui,sans-serif" fill="#f5f7fa">
+<text x="28" y="40" font-size="25" font-weight="700">Anima Metal vs MFlux / MLX</text>
+<text x="28" y="67" font-size="16" fill="#b8c8d9">M1 Max · 1024 × 1280 · Turbo v1.1 · 8 steps</text>
+<text x="28" y="106" font-size="20" font-weight="600">Peak physical memory</text><text x="932" y="106" text-anchor="end" font-size="20" fill="#77dabb" font-weight="700">−84.7%</text>
+<text x="28" y="140" font-size="17">MLX</text><rect x="180" y="121" width="650" height="24" rx="4" fill="#8998aa"/><text x="932" y="140" text-anchor="end" font-size="18">24.00 GiB</text>
+<text x="28" y="174" font-size="17">Anima Metal</text><rect x="180" y="155" width="99.5" height="24" rx="4" fill="#43b79c"/><text x="932" y="174" text-anchor="end" font-size="18">3.67 GiB</text>
+<text x="28" y="219" font-size="20" font-weight="600">End-to-end time</text><text x="932" y="219" text-anchor="end" font-size="20" fill="#77dabb" font-weight="700">−10.4%</text>
+<text x="28" y="253" font-size="17">MLX</text><rect x="180" y="234" width="650" height="24" rx="4" fill="#8998aa"/><text x="932" y="253" text-anchor="end" font-size="18">53.87 s</text>
+<text x="28" y="287" font-size="17">Anima Metal</text><rect x="180" y="268" width="582.6" height="24" rx="4" fill="#43b79c"/><text x="932" y="287" text-anchor="end" font-size="18">48.28 s</text>
+<text x="28" y="320" font-size="14" fill="#b8c8d9">Stock MFlux 0.24.0 vs Anima Metal Exact · unquantized · one run each</text>
+</g></svg>

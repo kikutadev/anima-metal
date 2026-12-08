@@ -16,13 +16,9 @@
 
 ## 性能
 
-![2K画像復元のメモリ削減](assets/memory.svg)
+![Anima Metalと標準MFlux / MLXのメモリ・生成時間比較](assets/stock-mlx.svg)
 
-![同一画像を生成する従来方式と最適化方式の時間比較](assets/time.svg)
-
-![MLP精度ごとのDiTメモリ](assets/mlp-memory.svg)
-
-[実測データと測定条件](benchmarks/README.md)
+[計測条件と生成画像](benchmarks/README.md#stock-mflux--mlx)
 
 ## 主な機能
 

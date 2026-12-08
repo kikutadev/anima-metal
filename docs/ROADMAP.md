@@ -1,7 +1,7 @@
 # Roadmap
 
 - Maintain one standalone Rust/Metal engine and validate the documented CLI from a clean checkout.
-- Prioritize end-to-end comparison against the unmodified MFlux CLI with its default precision and memory settings. Use the same checkpoint (MFlux 0.24.0 defaults to Turbo v1.1), prompt, resolution, steps and guidance; compare elapsed time, peak process physical footprint and output images. Native and MLX seeds use different random streams. Keep controlled DiT-only measurements separate.
+- Prioritize end-to-end comparison against the unmodified MFlux CLI with its default precision and memory settings. Use the same checkpoint (MFlux 0.24.0 defaults to Turbo v1.1), prompt, resolution, steps and guidance; compare elapsed time, peak process physical footprint and output images. Native and MLX seeds use different random streams. First 1024×1280 pair recorded in benchmarks/stock-mlx-v11.json; repeat in alternating order and extend to 2048². Keep controlled DiT-only measurements separate.
 - Benchmark current Rust/Metal and MLX (MFlux reference) with the same Turbo v1.2 checkpoint, BF16 text context, FP32 initial noise, Euler schedule and resolution. Alternate repeated runs under one GPU lease, capture DiT wall time and macOS peak physical footprint with the same OS API, and decode using a common VAE for quality comparison. Publish raw results and readable charts. The runner and OS counter are prepared; full execution has not yet been verified.
 - Publish source after licensing and distribution review.
 - Research: [native 4K generation](research-4k.md).

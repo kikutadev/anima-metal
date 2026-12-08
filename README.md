@@ -16,13 +16,9 @@
 
 ## Performance
 
-![Measured decoder memory before and after buffer reuse](assets/memory.svg)
+![Anima Metal vs standard MFlux / MLX: memory and generation time](assets/stock-mlx.svg)
 
-![Measured generation time before and after exact optimizations](assets/time.svg)
-
-![DiT memory at different MLP precisions](assets/mlp-memory.svg)
-
-[Measurements and methodology](benchmarks/README.md)
+[Benchmark conditions and generated images](benchmarks/README.md#stock-mflux--mlx)
 
 ## Native inference
 

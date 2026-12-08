@@ -2,6 +2,24 @@
 
 Apple M1 Max, 32 GB. Generation time includes text, DiT, VAE and PNG saving; DiT and decoder comparisons are labeled separately. Memory uses the macOS lifetime peak physical footprint of each process; the full pipeline reports the largest phase. Historical timings were not load-controlled.
 
+## Stock MFlux / MLX
+
+![Anima Metal vs stock MLX](../assets/stock-mlx.svg)
+
+| Backend | End-to-end wall time | Peak physical footprint |
+|---|---:|---:|
+| MFlux 0.24.0 / MLX 0.32.4 (default) | 53.87 s | 24.00 GiB |
+| Anima Metal (Exact preset) | 48.28 s | 3.67 GiB |
+
+M1 Max, 32 GB; Turbo v1.1, 1024×1280, 8 steps, guidance 1, seed 42117, no quantization. One sequential run per backend, MFlux first, model files cached. MFlux uses its default BF16 precision and memory settings; no low-RAM mode, custom kernels or FP16 compute override. Timing includes model loading and PNG saving, excluding queue time. Memory is the macOS peak physical footprint of the MFlux process (time -l) and the largest sequential Rust stage (proc_pid_rusage), not whole-system peak. The same seed produces different noise streams; this is a user-facing comparison, not an exact numerical equivalence test. [Raw measurements and settings](stock-mlx-v11.json).
+
+<p align="center">
+<a href="../examples/stock-rust.png"><img src="../examples/stock-rust.png" width="48%" alt="Anima Metal"></a>
+<a href="../examples/stock-mlx.png"><img src="../examples/stock-mlx.png" width="48%" alt="MFlux / MLX"></a>
+</p>
+
+Anima Metal (left) · MFlux / MLX (right).
+
 ## Generated artwork
 
 | Image | Resolution | Steps | Time | Peak |
