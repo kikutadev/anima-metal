@@ -7,7 +7,7 @@
 <rect x="210" y="86" width="14" height="14" rx="3" fill="#43b79c"/><text x="232" y="98" font-size="16">Anima Metal (Exact)</text>
 <text x="28" y="143" font-size="21" font-weight="600">Peak physical memory</text>
 <text x="28" y="175" font-size="17">1024 × 1280</text>
-<rect x="28" y="188" width="238.52" height="23" rx="4" fill="#8998aa"/>
+<rect x="28" y="188" width="238.55" height="23" rx="4" fill="#8998aa"/>
 <text x="459" y="206" text-anchor="end" font-size="17">24.00 GiB</text>
 <rect x="28" y="217" width="36.51" height="23" rx="4" fill="#43b79c"/>
 <text x="459" y="235" text-anchor="end" font-size="17">3.67 GiB</text>
@@ -20,15 +20,15 @@
 <text x="459" y="381" text-anchor="end" font-size="16" font-weight="600" fill="#77dabb">−87.7%</text>
 <text x="493" y="143" font-size="21" font-weight="600">End-to-end time</text>
 <text x="493" y="175" font-size="17">1024 × 1280</text>
-<rect x="493" y="188" width="74.48" height="23" rx="4" fill="#8998aa"/>
-<text x="924" y="206" text-anchor="end" font-size="17">53.87 s</text>
-<rect x="493" y="217" width="66.75" height="23" rx="4" fill="#43b79c"/>
-<text x="924" y="235" text-anchor="end" font-size="17">48.28 s</text>
-<text x="924" y="263" text-anchor="end" font-size="16" font-weight="600" fill="#77dabb">−10.4%</text>
+<rect x="493" y="188" width="77.17" height="23" rx="4" fill="#8998aa"/>
+<text x="924" y="206" text-anchor="end" font-size="17">55.81 s</text>
+<rect x="493" y="217" width="63.30" height="23" rx="4" fill="#43b79c"/>
+<text x="924" y="235" text-anchor="end" font-size="17">45.78 s</text>
+<text x="924" y="263" text-anchor="end" font-size="16" font-weight="600" fill="#77dabb">−18.0%</text>
 <text x="493" y="293" font-size="17">2048 × 2048</text>
 <rect x="493" y="306" width="308.16" height="23" rx="4" fill="#8998aa"/>
 <text x="924" y="324" text-anchor="end" font-size="17">222.88 s</text>
 <rect x="493" y="335" width="294.81" height="23" rx="4" fill="#43b79c"/>
 <text x="924" y="353" text-anchor="end" font-size="17">213.23 s</text>
 <text x="924" y="381" text-anchor="end" font-size="16" font-weight="600" fill="#77dabb">−4.3%</text>
-<text x="28" y="424" font-size="15" fill="#b8c8d9">Single runs at each resolution · peak process footprint, not whole-system memory</text></g></svg>
+<text x="28" y="424" font-size="15" fill="#b8c8d9">1024×1280: mean of two runs · 2048²: one run · peak process footprint</text></g></svg>

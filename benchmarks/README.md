@@ -8,12 +8,12 @@ Apple M1 Max, 32 GB. Generation time includes text, DiT, VAE and PNG saving; DiT
 
 | Resolution | Backend | End-to-end wall time | Peak physical footprint |
 |---|---|---:|---:|
-| 1024×1280 | MFlux / MLX (default) | 53.87 s | 24.00 GiB |
-| 1024×1280 | Anima Metal (Exact) | 48.28 s | 3.67 GiB |
+| 1024×1280 | MFlux / MLX (default) | 55.82 s | 24.00 GiB |
+| 1024×1280 | Anima Metal (Exact) | 45.79 s | 3.67 GiB |
 | 2048×2048 | MFlux / MLX (default) | 222.88 s | 31.91 GiB |
 | 2048×2048 | Anima Metal (Exact) | 213.23 s | 3.94 GiB |
 
-M1 Max, 32 GB; Turbo v1.1, 8 steps, guidance 1, seed 42117, no quantization. One sequential run per backend at each resolution, MFlux first at 1024×1280 and Rust first at 2048×2048. Model files cached; native 2K uses block-chunk=1 and mlp-rows=4096. MFlux uses its default BF16 precision and memory settings; no low-RAM mode, custom kernels or FP16 compute override. Timing includes model loading and PNG saving, excluding queue time. Memory is the macOS peak physical footprint of the MFlux process (time -l) and the largest sequential Rust stage (proc_pid_rusage), not whole-system peak. The same seed produces different noise streams; this is a user-facing comparison, not an exact numerical equivalence test. Raw measurements: [1024×1280](stock-mlx-v11.json) · [2048×2048](stock-mlx-2k-v11.json).
+M1 Max, 32 GB; Turbo v1.1, 8 steps, guidance 1, seed 42117, no quantization. Two sequential runs per backend at 1024×1280 (opposite order; mean reported), one at 2048×2048 (Rust first). At 1024×1280, wall times range 53.87–57.76 s for MLX and 43.29–48.28 s for native; each backend reproduces identical RGB pixels across its own two runs. Model files cached; native 2K uses block-chunk=1 and mlp-rows=4096. MFlux uses its default BF16 precision and memory settings; no low-RAM mode, custom kernels or FP16 compute override. Timing includes model loading and PNG saving, excluding queue time. Memory is the macOS peak physical footprint of the MFlux process (time -l) and the largest sequential Rust stage (proc_pid_rusage), not whole-system peak. The same seed produces different noise streams; this is a user-facing comparison, not an exact numerical equivalence test. Raw measurements: [1024×1280](stock-mlx-v11.json) · [repeat](stock-mlx-repeat-v11.json) · [2048×2048](stock-mlx-2k-v11.json).
 
 <p align="center">
 <a href="../examples/stock-rust.png"><img src="../examples/stock-rust.png" width="48%" alt="Anima Metal"></a>
@@ -28,6 +28,28 @@ M1 Max, 32 GB; Turbo v1.1, 8 steps, guidance 1, seed 42117, no quantization. One
 </p>
 
 2048×2048 — Anima Metal (left) · MFlux / MLX (right).
+
+### Quantized configurations
+
+![Dense and quantized memory and timing](../assets/stock-quant.svg)
+
+| Backend | Precision | End-to-end time | Peak physical footprint | RGB MAE vs own dense /255 |
+|---|---|---:|---:|---:|
+| MFlux / MLX | BF16 | 55.82 s | 24.00 GiB | — |
+| MFlux / MLX | Q8 | 77.56 s | 24.02 GiB | 30.41 |
+| MFlux / MLX | Q4 | 62.45 s | 23.92 GiB | 37.37 |
+| Anima Metal | Dense (Exact) | 45.79 s | 3.67 GiB | — |
+| Anima Metal | MLP INT8 | 56.21 s | 2.87 GiB | 9.40 |
+| Anima Metal | Selective MLP INT4 | 53.10 s | 2.51 GiB | 29.08 |
+
+1024×1280, same checkpoint and prompt as above. Quantized configurations: one run each. MFlux quantizes eligible transformer layers at load time; the native engine quantizes only MLP weights (four protected blocks remain INT8 in INT4 mode). Native quantized modes do not use the Exact preset. This is a comparison of practical CLI configurations, not equal quantization coverage. MLX's reported allocator peak was 14.76 GB (Q4) and 15.65 GB (Q8); the OS process footprint is the metric in the table. No prequantized checkpoint or low-RAM mode was tested here. MAE measures pixel changes, not subjective quality.
+
+| | Dense | 8-bit | 4-bit |
+|---|---|---|---|
+| Anima Metal | ![Dense](../examples/stock-rust.png) | ![INT8](../examples/stock-q8-rust.png) | ![INT4](../examples/stock-q4-rust.png) |
+| MFlux / MLX | ![BF16](../examples/stock-mlx.png) | ![Q8](../examples/stock-q8-mlx.png) | ![Q4](../examples/stock-q4-mlx.png) |
+
+Raw reports: [Q4](stock-mlx-q4-v11.json) · [Q8](stock-mlx-q8-v11.json).
 
 ### Reproduce the CLI comparison
 

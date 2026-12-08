@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="Dense and quantized Anima inference comparison">
+<rect width="960" height="440" rx="16" fill="#101c2a"/>
+<g font-family="system-ui,sans-serif" fill="#f5f7fa">
+<text x="28" y="40" font-size="26" font-weight="700">Dense and quantized inference</text>
+<text x="28" y="68" font-size="16" fill="#b8c8d9">1024 × 1280 · Turbo v1.1 · 8 steps · M1 Max</text>
+<text x="260" y="111" font-size="19" font-weight="600">Peak memory (GiB)</text>
+<text x="610" y="111" font-size="19" font-weight="600">Wall time (s)</text>
+<text x="28" y="152" font-size="17">MLX BF16</text>
+<rect x="260" y="134" width="235.24" height="24" rx="4" fill="#8998aa"/>
+<text x="570" y="152" text-anchor="end" font-size="17">24.00</text>
+<rect x="610" y="134" width="170.93" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="152" text-anchor="end" font-size="17">55.81</text>
+<text x="28" y="194" font-size="17">MLX Q8</text>
+<rect x="260" y="176" width="235.41" height="24" rx="4" fill="#8998aa"/>
+<text x="570" y="194" text-anchor="end" font-size="17">24.02</text>
+<rect x="610" y="176" width="237.53" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="194" text-anchor="end" font-size="17">77.56</text>
+<text x="28" y="236" font-size="17">MLX Q4</text>
+<rect x="260" y="218" width="234.38" height="24" rx="4" fill="#8998aa"/>
+<text x="570" y="236" text-anchor="end" font-size="17">23.92</text>
+<rect x="610" y="218" width="191.25" height="24" rx="4" fill="#8998aa"/>
+<text x="920" y="236" text-anchor="end" font-size="17">62.45</text>
+<text x="28" y="290" font-size="17">Anima Metal Dense</text>
+<rect x="260" y="272" width="36.00" height="24" rx="4" fill="#43b79c"/>
+<text x="570" y="290" text-anchor="end" font-size="17">3.67</text>
+<rect x="610" y="272" width="140.22" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="290" text-anchor="end" font-size="17">45.78</text>
+<text x="28" y="332" font-size="17">Anima Metal MLP INT8</text>
+<rect x="260" y="314" width="28.08" height="24" rx="4" fill="#43b79c"/>
+<text x="570" y="332" text-anchor="end" font-size="17">2.86</text>
+<rect x="610" y="314" width="172.14" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="332" text-anchor="end" font-size="17">56.21</text>
+<text x="28" y="374" font-size="17">Anima Metal MLP INT4</text>
+<rect x="260" y="356" width="24.63" height="24" rx="4" fill="#43b79c"/>
+<text x="570" y="374" text-anchor="end" font-size="17">2.51</text>
+<rect x="610" y="356" width="162.62" height="24" rx="4" fill="#43b79c"/>
+<text x="920" y="374" text-anchor="end" font-size="17">53.10</text>
+<text x="28" y="422" font-size="15" fill="#b8c8d9">Dense: mean of two runs · quantized: single runs · quantization scopes differ</text></g></svg>

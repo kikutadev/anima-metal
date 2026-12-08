@@ -64,6 +64,7 @@ mlx_chart()
 def stock_chart():
     pairs=[('1024 × 1280',read('stock-mlx-v11')),('2048 × 2048',read('stock-mlx-2k-v11'))]
     a=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 450" role="img" aria-label="Anima Metal versus MFlux MLX memory and time">','<rect width="960" height="450" rx="16" fill="#101c2a"/>','<g font-family="system-ui,sans-serif" fill="#f5f7fa">','<text x="28" y="40" font-size="26" font-weight="700">Anima Metal vs MFlux / MLX</text>','<text x="28" y="67" font-size="17" fill="#b8c8d9">M1 Max · Turbo v1.1 · 8 steps · no quantization</text>','<rect x="28" y="86" width="14" height="14" rx="3" fill="#8998aa"/><text x="50" y="98" font-size="16">MLX (default)</text>','<rect x="210" y="86" width="14" height="14" rx="3" fill="#43b79c"/><text x="232" y="98" font-size="16">Anima Metal (Exact)</text>']
+    repeat={r['backend']:r for r in read('stock-mlx-repeat-v11')['runs']}
     for col,(title,unit,maximum) in enumerate([('Peak physical memory','GiB',32),('End-to-end time','s',230)]):
         x=28+col*465
         a.append(f'<text x="{x}" y="143" font-size="21" font-weight="600">{title}</text>')
@@ -73,12 +74,37 @@ def stock_chart():
                 vals=[r['mlx']['os_time']['time_peak_footprint_bytes']/2**30,r['rust']['pipeline_report']['peak_stage_physical_footprint_bytes']/2**30]
             else:
                 vals=[r[n]['os_time']['wall_seconds'] for n in ('mlx','rust')]
+            if i==0:
+                key='peak_physical_footprint_bytes' if col==0 else 'wall_seconds'
+                vals=[(v+repeat[n][key]/(2**30 if col==0 else 1))/2 for n,v in zip(('mlx','rust'),vals)]
             a.append(f'<text x="{x}" y="{y}" font-size="17">{size}</text>')
             for j,v in enumerate(vals):
                 yy=y+13+j*29
                 a.append(f'<rect x="{x}" y="{yy}" width="{v/maximum*318:.2f}" height="23" rx="4" fill="{["#8998aa","#43b79c"][j]}"/>')
                 a.append(f'<text x="{x+431}" y="{yy+18}" text-anchor="end" font-size="17">{v:.2f} {unit}</text>')
             a.append(f'<text x="{x+431}" y="{y+88}" text-anchor="end" font-size="16" font-weight="600" fill="#77dabb">−{(1-vals[1]/vals[0])*100:.1f}%</text>')
-    a.append('<text x="28" y="424" font-size="15" fill="#b8c8d9">Single runs at each resolution · peak process footprint, not whole-system memory</text></g></svg>')
+    a.append('<text x="28" y="424" font-size="15" fill="#b8c8d9">1024×1280: mean of two runs · 2048²: one run · peak process footprint</text></g></svg>')
     (ROOT/'assets'/'stock-mlx.svg').write_text('\n'.join(a)+'\n')
 stock_chart()
+
+def quant_chart():
+    dense=read('stock-mlx-v11')
+    repeat={r['backend']:r for r in read('stock-mlx-repeat-v11')['runs']}
+    rows=[]
+    for backend,label,precision in [('mlx','MLX','BF16'),('rust','Anima Metal','Dense')]:
+        mem=(dense['mlx']['os_time']['time_peak_footprint_bytes'] if backend=='mlx' else dense['rust']['pipeline_report']['peak_stage_physical_footprint_bytes'])
+        rows.append((f'{label} {precision}',(mem+repeat[backend]['peak_physical_footprint_bytes'])/2/2**30,(dense[backend]['os_time']['wall_seconds']+repeat[backend]['wall_seconds'])/2,backend))
+        for bits in (8,4):
+            r=next(r for r in read(f'stock-mlx-q{bits}-v11')['runs'] if r['backend']==backend)
+            rows.append((f'{label} '+(f'Q{bits}' if backend=='mlx' else f'MLP INT{bits}'),r['peak_physical_footprint_bytes']/2**30,r['wall_seconds'],backend))
+    a=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="Dense and quantized Anima inference comparison">','<rect width="960" height="440" rx="16" fill="#101c2a"/>','<g font-family="system-ui,sans-serif" fill="#f5f7fa">','<text x="28" y="40" font-size="26" font-weight="700">Dense and quantized inference</text>','<text x="28" y="68" font-size="16" fill="#b8c8d9">1024 × 1280 · Turbo v1.1 · 8 steps · M1 Max</text>','<text x="260" y="111" font-size="19" font-weight="600">Peak memory (GiB)</text>','<text x="610" y="111" font-size="19" font-weight="600">Wall time (s)</text>']
+    for i,(name,mem,secs,backend) in enumerate(rows):
+        y=134+i*42+(12 if i>=3 else 0)
+        color='#8998aa' if backend=='mlx' else '#43b79c'
+        a.append(f'<text x="28" y="{y+18}" font-size="17">{name}</text>')
+        for x,v,maxval in ((260,mem,25),(610,secs,80)):
+            a.append(f'<rect x="{x}" y="{y}" width="{v/maxval*245:.2f}" height="24" rx="4" fill="{color}"/>')
+            a.append(f'<text x="{x+310}" y="{y+18}" text-anchor="end" font-size="17">{v:.2f}</text>')
+    a.append('<text x="28" y="422" font-size="15" fill="#b8c8d9">Dense: mean of two runs · quantized: single runs · quantization scopes differ</text></g></svg>')
+    (ROOT/'assets'/'stock-quant.svg').write_text('\n'.join(a)+'\n')
+quant_chart()
