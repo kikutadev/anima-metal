@@ -157,7 +157,8 @@ pub(crate) struct Gpu {
     pub(crate) nag: NagSettings,
     pub(crate) nag_enabled: bool,
     pub(crate) nag_active: std::cell::Cell<bool>,
-    pub(crate) lora: Option<lora::Adapter>,
+    pub(crate) cfg_negative: std::cell::Cell<bool>,
+    pub(crate) lora: Option<lora::AdapterSet>,
     pub(crate) encoder: std::cell::RefCell<Option<metal::ComputeCommandEncoder>>,
     pub(crate) dispatch_count: std::cell::Cell<u64>,
     pub(crate) encoder_count: std::cell::Cell<u64>,
@@ -388,6 +389,8 @@ impl Gpu {
             "anchor_apply",
             "euler_update",
             "er_sde_update",
+            "euler_cfg_update",
+            "er_sde_cfg_update",
             "vae_conv",
             "vae_conv_wide",
             "vae_conv_stripe",
@@ -548,7 +551,11 @@ impl Gpu {
             self_profile: Default::default(),
             wide_attention: options.wide_attention,
             nag: options.nag,
-            nag_enabled: stage == "dit" && options.negative_context && options.nag.active(),
+            nag_enabled: stage == "dit"
+                && options.guidance == 1.
+                && options.negative_context
+                && options.nag.active(),
+            cfg_negative: Default::default(),
             nag_active: Default::default(),
             lora: None,
             attention_groups: options.attention_groups,

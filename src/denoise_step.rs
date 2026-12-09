@@ -8,7 +8,11 @@ pub(crate) struct StepBuffers<'a> {
     pub(crate) te: &'a Buffer,
     pub(crate) th: &'a Buffer,
     pub(crate) er: Option<&'a [Buffer; 3]>,
+    pub(crate) negative_vel: Option<&'a Buffer>,
+    pub(crate) guidance: f32,
+    pub(crate) predict_only: bool,
 }
+#[derive(Clone, Copy)]
 pub(crate) struct StepPolicy<'a> {
     pub(crate) h: usize,
     pub(crate) ww: usize,
@@ -46,6 +50,9 @@ pub(crate) fn execute(
         te,
         th,
         er,
+        negative_vel,
+        guidance,
+        predict_only,
     } = buffers;
     let StepPolicy {
         h,
@@ -254,7 +261,43 @@ pub(crate) fn execute(
             true,
         );
         g.linear(cmd, &work.h, &model.final_w, vel, m, 64, D, true);
-        if let Some([old, old_d, z]) = er {
+        if predict_only {
+            g.finish(cmd)?;
+            return Ok(());
+        }
+        if let Some(neg) = negative_vel {
+            if let Some([old, old_d, z]) = er {
+                let c = sampler::coefficients(&sigmas[history_start..], i - history_start)
+                    .map(f32::to_bits);
+                g.dispatch(
+                    cmd,
+                    "er_sde_cfg_update",
+                    &[latent, vel, neg, old, old_d, z],
+                    &[
+                        &[h as u32, ww as u32],
+                        &c,
+                        &[(i - history_start + 1).min(3) as u32],
+                        &[guidance.to_bits()],
+                    ],
+                    size(n, 1),
+                    256,
+                    false,
+                );
+            } else {
+                g.dispatch(
+                    cmd,
+                    "euler_cfg_update",
+                    &[latent, vel, neg],
+                    &[
+                        &[h as u32, ww as u32],
+                        &[(sigmas[i + 1] - sigmas[i]).to_bits(), guidance.to_bits()],
+                    ],
+                    size(n, 1),
+                    256,
+                    false,
+                );
+            }
+        } else if let Some([old, old_d, z]) = er {
             let c = sampler::coefficients(&sigmas[history_start..], i - history_start)
                 .map(f32::to_bits);
             g.dispatch(

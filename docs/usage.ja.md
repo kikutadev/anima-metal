@@ -1,6 +1,6 @@
 # Anima Metal
 
-Apple Silicon向けのAnima Turbo独立推論エンジン。RustとMetalで、文章入力からPNG保存まで実行します。MLX・MPS・Python・Swiftは推論時に不要です。
+Apple Silicon向けのAnima Base / Turbo独立推論エンジン。RustとMetalで、文章入力からPNG保存まで実行します。MLX・MPS・Python・Swiftは推論時に不要です。
 
 
 ## 使い方
@@ -36,6 +36,12 @@ Base v1.0と[4step v3 LoRA](https://huggingface.co/sorryhyun/anima-turbo-4step/t
 
 `--vae-queries=32 --vae-query-chunk=4096` は全画像の参照情報を維持したVAE分割。 `--preset=exact --attention-head-chunk=4` はDiTのheadを別GPU命令に分割します。任意設定、速度優位は未確定。generateの `--keep-latent` はVAE前にOUTPUT.f32を残すため、復元のみの再試行が可能。
 
+## 通常CFG・複数LoRA
+
+非蒸留Baseでは `--preset=exact --mlp-bits=16 --sampler=er_sde --cfg=4.5 --negative-prompt=negative.txt` を使います。CFG>1では正負のDiT推論を行い、正負のK/Vを個別に保存し、FP32で速度を合成してサンプラーを更新します。NAGとは別方式です。固定解像度・dense・KVキャッシュの条件に対応。
+
+`--lora=style.safetensors --lora-scale=0.8 --lora=detail.safetensors --lora-scale=0.35` のように複数指定できます。強度省略時は1。通常のDiTブロックdown/up/alpha形式（FP16/BF16/FP32）のみ。重複する対象はFP32で合成しBF16へ丸めます。合成済みチェックポイントは保存せず、対象と強度をJSONに記録します。テキストエンコーダLoRA、LoKr、LoHaは未対応です。
+
 ## 性能設定
 
 標準は非量子化・文章K/V再利用。オプションは `--mlp-bits=8`（省メモリ、近似）、`--mlp-bits=4`（選択的4bit、省メモリ実験・速度低下と画質差あり）、`--mlp-rows=1024`（作業領域の分割）、`--fused-gelu`（同じ丸めの融合演算）、`--half-pv`（Attentionの一部をFP16化、近似）、`--block-chunk=2`（GPU命令の分割）。詳細は `--help`。
@@ -60,6 +66,6 @@ target/release/anima-metal plan 1024 1280 8 --preset=exact
 cargo test --release --locked
 ```
 
-[実測結果](../benchmarks/README.md)。CFG>1・参照画像制御は未実装です。RGB仕上げ処理 `finish` は独立した後処理です。
+[実測結果](../benchmarks/README.md)。参照画像制御は未実装です。RGB仕上げ処理 `finish` は独立した後処理です。
 
 [出典とライセンス](../NOTICES.md)。モデル重みは同梱しません。ソースコードは[MITライセンス](../LICENSE)で公開します。

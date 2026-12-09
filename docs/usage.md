@@ -1,6 +1,6 @@
 # Anima Metal
 
-Independent Rust and Metal inference for Anima Turbo on Apple Silicon.
+Independent Rust and Metal inference for Anima Base and Turbo on Apple Silicon.
 [日本語](usage.ja.md)
 
 
@@ -54,6 +54,17 @@ Pass `--preset=exact` to generate or generate-batch to enable fused MLP epilogue
 ## Negative guidance (experimental)
 `--negative-prompt=FILE --nag-scale=3 --nag-steps=4` enables native attention-space negative guidance for Turbo CFG=1. The positive query is shared and negative text K/V is cached; no second full transformer pass. The mode intentionally changes the generated artwork. `--nag-tau` and `--nag-alpha` control normalization and blending. Zero scale/alpha/steps disables it.
 
+## Standard classifier-free guidance and style LoRA
+
+Use the non-distilled Base checkpoint, 30–50 steps, dense weights and normal guidance:
+
+```sh
+--preset=exact --mlp-bits=16 --sampler=er_sde --cfg=4.5 --negative-prompt=negative.txt \
+--lora=style.safetensors --lora-scale=0.8 --lora=detail.safetensors --lora-scale=0.35
+```
+
+CFG>1 performs two DiT predictions per step with separate positive and negative K/V caches, shared model and scratch workspace, and FP32 velocity guidance in the Euler or ER-SDE update. Use a negative prompt file (empty text is allowed). It does not use NAG in this mode. Fixed-grid dense exact inference with KV cache is supported. Each LoRA defaults to scale 1, and conventional DiT block down/up/alpha tensors in FP16/BF16/FP32 are supported. Overlapping adapters are combined by concatenating ranks and scaling their up matrices in FP32; one BF16 rounding is applied before optional FP16 weight conversion. No merged checkpoint is written. All targets must be recognized and loaded; output JSON records the list. Text encoder adapters, LoKr and LoHa are not supported.
+
 ## Four-step LoRA (experimental)
 Use the Base v1.0 checkpoint from the Anima revision above and obtain [turbo4 v3](https://huggingface.co/sorryhyun/anima-turbo-4step/tree/67a5ce82b01cd84a3913d3e6b6ded6c62e4c61a3) separately. In the generate command select 4 steps and add:
 
@@ -100,7 +111,7 @@ cargo test --release --locked
 
 ## Scope
 
-See [benchmarks](../benchmarks/README.md) for measured values and reproducible settings. CFG>1 and reference-image adapters are not implemented. VFX `finish` is a separate RGB post-process.
+See [benchmarks](../benchmarks/README.md) for measured values and reproducible settings. Reference-image adapters are not implemented. VFX `finish` is a separate RGB post-process.
 
 ## Attribution and model terms
 

@@ -34,6 +34,17 @@ impl NagSettings {
     }
 }
 
+pub(crate) fn guidance(env: &Environment) -> Result<f32> {
+    let cfg: f32 = env
+        .var("ANIMA_CFG")
+        .unwrap_or_else(|_| "1".into())
+        .parse()?;
+    ensure!(
+        cfg.is_finite() && (1. ..=30.).contains(&cfg),
+        "CFG must be 1..30"
+    );
+    Ok(cfg)
+}
 pub(crate) struct BackendOptions {
     pub(crate) final_hybrid_every: usize,
     pub(crate) final_hybrid_radius: usize,
@@ -64,6 +75,7 @@ pub(crate) struct BackendOptions {
     pub(crate) nag: NagSettings,
     pub(crate) attention_groups: usize,
     pub(crate) negative_context: bool,
+    pub(crate) guidance: f32,
 }
 impl BackendOptions {
     pub(crate) fn from_env() -> Result<Self> {
@@ -152,6 +164,7 @@ impl BackendOptions {
                 4
             },
             negative_context: env.var_os("ANIMA_NEG_CONTEXT").is_some(),
+            guidance: guidance(env)?,
         })
     }
 }

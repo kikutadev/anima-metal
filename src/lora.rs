@@ -1,6 +1,108 @@
 // Native load-time LoRA folding. Only conventional DiT block adapters.
 use super::*;
 use safetensors::tensor::TensorView;
+pub(crate) struct AdapterSet(Vec<Adapter>);
+impl AdapterSet {
+    pub fn load(specs: &[(String, f32)], base: &SafeTensors) -> Result<Self> {
+        Ok(Self(
+            specs
+                .iter()
+                .map(|(p, s)| Adapter::load(Path::new(p), *s, base))
+                .collect::<Result<_>>()?,
+        ))
+    }
+    pub fn report(&self) -> Result<Value> {
+        Ok(json!(self
+            .0
+            .iter()
+            .map(Adapter::report)
+            .collect::<Result<Vec<_>>>()?))
+    }
+    pub fn fold(&self, g: &Gpu, key: &str, t: &TensorView, fp16: bool) -> Result<Option<Buffer>> {
+        let mut selected = Vec::new();
+        for a in &self.0 {
+            if a.targets.contains_key(key) {
+                a.visited.borrow_mut().insert(key.to_owned());
+                if a.scale != 0. {
+                    selected.push(a);
+                }
+            }
+        }
+        if selected.is_empty() {
+            return Ok(None);
+        }
+        if selected.len() == 1 {
+            return selected[0].fold(g, key, t, fp16);
+        }
+
+        // Concatenate ranks and put the independently normalized scales in
+        // each up matrix. One FP32 accumulation and one BF16 rounding.
+        let (n, k) = (t.shape()[0], t.shape()[1]);
+        let mut parts = Vec::new();
+        let mut down_all = Vec::new();
+        let mut rank = 0usize;
+        for a in selected {
+            let stem = &a.targets[key];
+            let st = SafeTensors::deserialize(&a.map)?;
+            let down = st.tensor(&format!("{stem}.lora_down.weight"))?;
+            let up = st.tensor(&format!("{stem}.lora_up.weight"))?;
+            let r = down.shape()[0];
+            let alpha = st
+                .tensor(&format!("{stem}.alpha"))
+                .ok()
+                .map(|x| scalar(&x))
+                .transpose()?
+                .unwrap_or(r as f32);
+            let factor = a.scale * alpha / r as f32;
+            ensure!(factor.is_finite(), "nonfinite LoRA factor");
+            if factor == 0. {
+                continue;
+            }
+            rank += r;
+            down_all.extend(float_data(&down)?);
+            let mut up = float_data(&up)?;
+            for v in &mut up {
+                *v *= factor;
+            }
+            ensure!(
+                up.iter().all(|v| v.is_finite()),
+                "nonfinite scaled LoRA weight"
+            );
+            parts.push((r, up));
+        }
+        if rank == 0 {
+            return Ok(None);
+        }
+        ensure!(rank <= u32::MAX as usize, "LoRA rank overflow");
+        let mut up_all = Vec::with_capacity(n * rank);
+        for row in 0..n {
+            for (r, up) in &parts {
+                up_all.extend_from_slice(&up[row * r..(row + 1) * r]);
+            }
+        }
+        let a = g.data(bytes(&down_all));
+        let b = g.data(bytes(&up_all));
+        let out = g.data(t.data());
+        let c = g.q.new_command_buffer();
+        g.dispatch(
+            c,
+            "lora_fold",
+            &[&out, &a, &b],
+            &[&[
+                n as u32,
+                k as u32,
+                rank as u32,
+                1f32.to_bits(),
+                u32::from(fp16),
+            ]],
+            size(k.div_ceil(16), n.div_ceil(16)),
+            256,
+            true,
+        );
+        g.finish(c)?;
+        Ok(Some(out))
+    }
+}
 pub struct Adapter {
     map: Mmap,
     targets: HashMap<String, String>,
@@ -173,6 +275,64 @@ impl Adapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn multiple_adapters_match_cpu() -> Result<()> {
+        use safetensors::tensor::serialize_to_file;
+        let dir = tempfile::tempdir()?;
+        let key = "net.blocks.0.self_attn.q_proj.weight";
+        let w = [bf16::from_f32(0.5).to_bits(); 6];
+        let base_path = dir.path().join("base.safetensors");
+        serialize_to_file(
+            [(key, TensorView::new(Dtype::BF16, vec![2, 3], bytes(&w))?)],
+            None,
+            &base_path,
+        )?;
+        let base = fs::read(base_path)?;
+        let st = SafeTensors::deserialize(&base)?;
+        let mut specs = vec![];
+        for (idx, (d, u, scale)) in [(0.5f32, 0.25f32, 0.75f32), (0.25, 0.5, -0.25)]
+            .into_iter()
+            .enumerate()
+        {
+            let path = dir.path().join(format!("{idx}.safetensors"));
+            serialize_to_file(
+                [
+                    (
+                        "blocks.0.self_attn.q_proj.lora_down.weight",
+                        TensorView::new(Dtype::F32, vec![1, 3], bytes(&[d; 3]))?,
+                    ),
+                    (
+                        "blocks.0.self_attn.q_proj.lora_up.weight",
+                        TensorView::new(Dtype::F32, vec![2, 1], bytes(&[u; 2]))?,
+                    ),
+                ],
+                None,
+                &path,
+            )?;
+            specs.push((path.to_str().unwrap().to_owned(), scale));
+        }
+        let set = AdapterSet::load(&specs, &st)?;
+        let g = Gpu::new_for("dit")?;
+        for fp16 in [false, true] {
+            let b = set.fold(&g, key, &st.tensor(key)?, fp16)?.unwrap();
+            let actual = unsafe { std::slice::from_raw_parts(b.contents().cast::<u16>(), 6) };
+            let expected = bf16::from_f32(0.5625);
+            assert_eq!(
+                actual,
+                &[if fp16 {
+                    f16::from_f32(expected.to_f32()).to_bits()
+                } else {
+                    expected.to_bits()
+                }; 6]
+            );
+        }
+        assert_eq!(set.report()?.as_array().unwrap().len(), 2);
+        specs.iter_mut().for_each(|s| s.1 = 0.);
+        let zero = AdapterSet::load(&specs, &st)?;
+        assert!(zero.fold(&g, key, &st.tensor(key)?, false)?.is_none());
+        assert_eq!(zero.report()?.as_array().unwrap().len(), 2);
+        Ok(())
+    }
     #[test]
     fn metal_fold_matches_cpu() -> Result<()> {
         let g = Gpu::new_for("dit")?;

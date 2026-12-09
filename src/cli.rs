@@ -1,6 +1,6 @@
 use super::*;
 
-pub(crate) const HELP: &str = "anima-metal — independent Rust / Metal inference for Anima Turbo
+pub(crate) const HELP: &str = "anima-metal — independent Rust / Metal inference for Anima
 
 USAGE
   anima-metal generate QWEN DIT VAE QWEN_TOKENIZER T5_TOKENIZER PROMPT_FILE WIDTH HEIGHT STEPS SEED OUTPUT.png [OPTIONS]
@@ -77,8 +77,9 @@ OPTIONS (generate / generate-batch / denoise)
   --profile-self      With --profile-final-dit, split self-attention timings
   --profile-final-dit  Separate final-step GPU timings for self/cross/MLP
   --qkv-tile=32       Self QKV tile (0=reference,32/64=fused,128=direct large)
-  --lora=FILE --lora-scale=1  Fold conventional DiT block LoRA at load
-  --negative-prompt=FILE  Enable experimental NAG (generate / generate-batch)
+  --lora=FILE --lora-scale=1  Fold DiT block LoRA at load; repeat for multiple adapters
+  --cfg=1               Standard CFG; >1 requires negative prompt/context (two DiT passes)
+  --negative-prompt=FILE  Negative prompt for CFG>1, otherwise experimental NAG
   --nag-context=FILE     Pre-encoded negative context (denoise only)
   --nag-scale=3 --nag-tau=2.5 --nag-alpha=0.5 --nag-steps=100
   --mlp-wide         Use 64x128 fused dense MLP tiles (with large tiles)
@@ -229,6 +230,33 @@ pub(crate) fn run() -> Result<()> {
                 std::env::set_var(var, "1");
             }
         }
+        let mut adapters: Vec<(String, Option<f32>)> = Vec::new();
+        let mut i = 2;
+        while i < args.len() {
+            if let Some(path) = args[i].strip_prefix("--lora=") {
+                ensure!(!path.is_empty(), "empty LoRA path");
+                adapters.push((path.to_owned(), None));
+                args.remove(i);
+            } else if let Some(scale) = args[i].strip_prefix("--lora-scale=") {
+                let (_, slot) = adapters
+                    .last_mut()
+                    .context("LoRA scale requires preceding --lora")?;
+                ensure!(slot.is_none(), "duplicate LoRA scale");
+                let scale: f32 = scale.parse()?;
+                ensure!(scale.is_finite() && scale.abs() <= 4., "invalid LoRA scale");
+                *slot = Some(scale);
+                args.remove(i);
+            } else {
+                i += 1;
+            }
+        }
+        if !adapters.is_empty() {
+            let adapters: Vec<_> = adapters
+                .into_iter()
+                .map(|(p, s)| (p, s.unwrap_or(1.)))
+                .collect();
+            std::env::set_var("ANIMA_LORAS", serde_json::to_string(&adapters)?);
+        }
         for (prefix, var) in [
             ("--rope-reference=", "ANIMA_ROPE_REFERENCE"),
             ("--refine-latent=", "ANIMA_REFINE_LATENT"),
@@ -254,8 +282,7 @@ pub(crate) fn run() -> Result<()> {
             ("--progressive-low-ratio=", "ANIMA_PROGRESSIVE_LOW_RATIO"),
             ("--attention-head-chunk=", "ANIMA_ATTENTION_HEAD_CHUNK"),
             ("--sampler=", "ANIMA_SAMPLER"),
-            ("--lora=", "ANIMA_LORA"),
-            ("--lora-scale=", "ANIMA_LORA_SCALE"),
+            ("--cfg=", "ANIMA_CFG"),
             ("--final-hybrid-every=", "ANIMA_FINAL_HYBRID_EVERY"),
             ("--final-hybrid-radius=", "ANIMA_FINAL_HYBRID_RADIUS"),
             ("--pool-every=", "ANIMA_POOL_EVERY"),

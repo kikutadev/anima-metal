@@ -608,6 +608,31 @@ kernel void er_sde_update(device float* x [[buffer(0)]],device const ushort* v [
     x[i]=result+p[7]*noise[i];
 }
 
+kernel void euler_cfg_update(device float* x [[buffer(0)]],device const ushort* v [[buffer(1)]],device const ushort* neg [[buffer(2)]],constant ImageShape& s [[buffer(3)]],constant float* p [[buffer(4)]],uint i [[thread_position_in_grid]]){
+    if(i>=16*s.h*s.w)return;uint c=i/(s.h*s.w),yy=(i/s.w)%s.h,xx=i%s.w;
+    uint t=(yy/2)*(s.w/2)+xx/2,k=((yy%2)*2+xx%2)*16+c;
+    float u=bf(neg[t*64+k]);
+    float velocity=u+p[1]*(bf(v[t*64+k])-u);
+    volatile float dv=p[0]*velocity;x[i]=x[i]+dv;
+}
+kernel void er_sde_cfg_update(device float* x [[buffer(0)]],device const ushort* v [[buffer(1)]],device const ushort* neg [[buffer(2)]],device float* old [[buffer(3)]],device float* old_d [[buffer(4)]],device const float* noise [[buffer(5)]],constant ImageShape& s [[buffer(6)]],constant float* p [[buffer(7)]],constant uint& stage [[buffer(8)]],constant float& guidance [[buffer(9)]],uint i [[thread_position_in_grid]]){
+    if(i>=16*s.h*s.w)return;
+    uint c=i/(s.h*s.w),yy=(i/s.w)%s.h,xx=i%s.w;
+    uint t=(yy/2)*(s.w/2)+xx/2,k=((yy%2)*2+xx%2)*16+c;
+    float u=bf(neg[t*64+k]);
+    float velocity=u+guidance*(bf(v[t*64+k])-u);
+    float den=x[i]-p[0]*velocity;
+    float result=p[1]*x[i]+p[2]*den;
+    if(stage>=2&&p[3]!=0.f){
+        float d=(den-old[i])*p[3];
+        result+=p[4]*d;
+        if(stage>=3)result+=p[6]*(d-old_d[i])*p[5];
+        old_d[i]=d;
+    }
+    old[i]=den;
+    x[i]=result+p[7]*noise[i];
+}
+
 // 32x32 output tile, four SIMD groups. Float fragments retain FP32
 // adapter inputs; weight rounding is performed only in the epilogue.
 template<typename T>

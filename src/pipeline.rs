@@ -40,11 +40,16 @@ pub(crate) fn validate_generate_inputs(args: &[String]) -> Result<(usize, usize,
     Ok((width, height, steps))
 }
 pub(crate) fn encode_negative(args: &[String], scratch: &Path) -> Result<Option<Value>> {
+    let cfg = backend_config::guidance(&Environment::capture())?;
     let Some(path) = std::env::var_os("ANIMA_NEG_PROMPT") else {
+        ensure!(
+            cfg == 1.,
+            "CFG>1 requires --negative-prompt=FILE (may contain empty text)"
+        );
         return Ok(None);
     };
     let settings = NagSettings::from_env()?;
-    if !settings.active() {
+    if cfg == 1. && !settings.active() {
         return Ok(None);
     }
     let path = Path::new(&path);

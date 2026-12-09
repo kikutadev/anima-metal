@@ -113,6 +113,26 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
     let options = DenoiseOptions::parse(&env, width, height, steps, batch, noise_path.is_some())?;
     let backend = BackendOptions::parse(&env)?;
     options.validate_backend(&backend, width, height)?;
+    let guidance = backend.guidance;
+    if guidance > 1. {
+        ensure!(backend.negative_context, "CFG>1 requires negative context");
+        ensure!(
+            options.cache_enabled
+                && options.bits == 16
+                && options.resolution.low_steps == 0
+                && options.roi.is_none()
+                && options.mlp_similarity.is_none()
+                && options.mlp_energy == 0.
+                && !options.mlp_sort
+                && options.sparse_budget == 0.
+                && options.budget == 0.
+                && backend.pool_every == 0
+                && backend.final_hybrid_every == 0
+                && !options.final_half_pv
+                && !backend.half_pv,
+            "standard CFG requires fixed-grid dense exact inference with KV cache"
+        );
+    }
     let DenoiseOptions {
         resolution,
         refine,
@@ -214,12 +234,20 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
     let weights = Weights {
         st: SafeTensors::deserialize(&map)?,
     };
-    if let Some(path) = env.var_os("ANIMA_LORA") {
-        let scale = env
-            .var("ANIMA_LORA_SCALE")
-            .unwrap_or_else(|_| "1".into())
-            .parse()?;
-        g.lora = Some(lora::Adapter::load(Path::new(&path), scale, &weights.st)?);
+    let specs: Vec<(String, f32)> = if let Ok(raw) = env.var("ANIMA_LORAS") {
+        serde_json::from_str(&raw)?
+    } else if let Ok(path) = env.var("ANIMA_LORA") {
+        vec![(
+            path,
+            env.var("ANIMA_LORA_SCALE")
+                .unwrap_or_else(|_| "1".into())
+                .parse()?,
+        )]
+    } else {
+        Vec::new()
+    };
+    if !specs.is_empty() {
+        g.lora = Some(lora::AdapterSet::load(&specs, &weights.st)?);
     }
     let (initial_h, initial_w) = resolution.grid(h, ww, 0);
     let initial_m = initial_h * initial_w / 4;
@@ -251,8 +279,8 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
         })
         .map_or(1, |i| i + 1);
     let stored = stored.div_ceil(32).saturating_mul(32).min(s);
-    let negative = if g.nag_enabled {
-        ensure!(cache_enabled, "NAG requires cached text K/V");
+    let negative = if g.nag_enabled || guidance > 1. {
+        ensure!(cache_enabled, "negative guidance requires cached text K/V");
         let raw = fs::read(env.var("ANIMA_NEG_CONTEXT")?)?;
         ensure!(
             raw.len() % 2048 == 0 && !raw.is_empty() && raw.len() / 2048 <= 4096,
@@ -296,6 +324,7 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
         (sampler == SamplerKind::ErSde).then(|| [g.alloc(n * 4), g.alloc(n * 4), g.alloc(n * 4)]);
     let patch = g.alloc(m * 68 * 2);
     let vel = g.alloc(m * 64 * 2);
+    let cfg_vel = (guidance > 1.).then(|| g.alloc(m * 64 * 2));
     let te = g.alloc(D * 2);
     let th = g.alloc(D * 2);
     let setup = t0.elapsed().as_secs_f64();
@@ -504,6 +533,43 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
                     }
                 }
             }
+            let policy = denoise_step::StepPolicy {
+                h,
+                ww,
+                i,
+                steps,
+                sigmas: &sigmas,
+                history_start,
+                merge_blocks,
+                step_sparse,
+                edge_budget,
+                full_sparse_active,
+                roi,
+                mlp_similarity,
+                block_chunk,
+            };
+            if let Some(negative_vel) = &cfg_vel {
+                g.cfg_negative.set(true);
+                denoise_step::execute(
+                    &g,
+                    &model,
+                    &work,
+                    denoise_step::StepBuffers {
+                        latent: &latent,
+                        patch: &patch,
+                        vel: negative_vel,
+                        te: &te,
+                        th: &th,
+                        er: None,
+                        negative_vel: None,
+                        guidance,
+                        predict_only: true,
+                    },
+                    policy,
+                    &mut step_stats,
+                )?;
+                g.cfg_negative.set(false);
+            }
             denoise_step::execute(
                 &g,
                 &model,
@@ -515,22 +581,11 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
                     te: &te,
                     th: &th,
                     er: er.as_ref(),
+                    negative_vel: cfg_vel.as_ref(),
+                    guidance,
+                    predict_only: false,
                 },
-                denoise_step::StepPolicy {
-                    h,
-                    ww,
-                    i,
-                    steps,
-                    sigmas: &sigmas,
-                    history_start,
-                    merge_blocks,
-                    step_sparse,
-                    edge_budget,
-                    full_sparse_active,
-                    roi,
-                    mlp_similarity,
-                    block_chunk,
-                },
+                policy,
                 &mut step_stats,
             )?;
             if i + 1 == steps && refine_anchor > 0. {
@@ -571,7 +626,8 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
             output.to_path_buf()
         };
         fs::write(path, out)?;
-        let mut report = json!({"width":width,"height":height,"steps":steps,"seed":seed,"context_tokens":s,"noise_source":if external.is_some(){"external fixed reference noise"}else{"native splitmix64 box-muller"},"setup_seconds":if index==0{setup}else{0.0},"denoise_seconds":seconds,"observed_metal_allocated_bytes":peak,"sampler":sampler.as_str(),"lora":lora_report,"mlp_bits":bits,"mlp_int4_protected_blocks":if bits==4{vec![0,1,26,27]}else{vec![]},"mlp_rows":work.mlp_rows,"mlp_workspace_bytes":work.mlp_rows*MLP*2,"block_chunk":block_chunk,"self_attention_pv":if final_half_pv{"final-step fp16 operands, fp32 accumulation"}else if g.half_pv{"fp16"}else{"fp32"},"fused_gelu":g.fuse_gelu,"fused_residual":g.fuse_residual,"direct_attention":g.direct_attention,"shape_quant":g.shape_quant,"direct_v":g.direct_v,"self_attention_simdgroups":if g.direct_attention&&(!g.half_pv||g.wide_attention){g.attention_groups}else{4},"large_mlp_tiles":g.large_tiles,"nag":negative.as_ref().map(|n|json!({"scale":g.nag.scale,"tau":g.nag.tau,"alpha":g.nag.alpha,"steps":g.nag.steps.min(steps),"logical_tokens":n.logical,"stored_tokens":n.stored,"cache_bytes":28*2*n.stored*D*2})),"pool_every":g.pool_every,"pool_local_rows":g.pool_local,"pool_start":pool_start,"pool_steps":if g.pool_every>0{pool_steps.min(steps.saturating_sub(1).saturating_sub(pool_start))}else{0},"pool_layers":(2..26).filter(|i|g.pool_every>0&&i%g.pool_every==0).count(),"pool_workspace_bytes":if g.final_hybrid_every>0{m*D/4}else if work.pool.is_some(){m*D}else{0},"attention_head_chunk":g.attention_head_chunk,"wide_attention":g.wide_attention&&g.attention_groups==8&&g.direct_attention,"reuse_encoder":g.reuse_encoder,"execution_metrics":g.metrics(),"kv_cache":{"enabled":cache_enabled,"stored_tokens":if cache_enabled{stored}else{s},"logical_tokens":s,"replaced_weight_bytes":if cache_enabled{kv_weight_bytes}else{0},"stored_cache_bytes":if cache_enabled{kv_cache_bytes}else{0}},"memory":memory_report(),"trace":trace});
+        let mut report = json!({"width":width,"height":height,"steps":steps,"seed":seed,"context_tokens":s,"noise_source":if external.is_some(){"external fixed reference noise"}else{"native splitmix64 box-muller"},"setup_seconds":if index==0{setup}else{0.0},"denoise_seconds":seconds,"observed_metal_allocated_bytes":peak,"sampler":sampler.as_str(),"lora":lora_report,"mlp_bits":bits,"mlp_int4_protected_blocks":if bits==4{vec![0,1,26,27]}else{vec![]},"mlp_rows":work.mlp_rows,"mlp_workspace_bytes":work.mlp_rows*MLP*2,"block_chunk":block_chunk,"self_attention_pv":if final_half_pv{"final-step fp16 operands, fp32 accumulation"}else if g.half_pv{"fp16"}else{"fp32"},"fused_gelu":g.fuse_gelu,"fused_residual":g.fuse_residual,"direct_attention":g.direct_attention,"shape_quant":g.shape_quant,"direct_v":g.direct_v,"self_attention_simdgroups":if g.direct_attention&&(!g.half_pv||g.wide_attention){g.attention_groups}else{4},"large_mlp_tiles":g.large_tiles,"nag":negative.as_ref().filter(|_| guidance == 1.).map(|n|json!({"scale":g.nag.scale,"tau":g.nag.tau,"alpha":g.nag.alpha,"steps":g.nag.steps.min(steps),"logical_tokens":n.logical,"stored_tokens":n.stored,"cache_bytes":28*2*n.stored*D*2})),"pool_every":g.pool_every,"pool_local_rows":g.pool_local,"pool_start":pool_start,"pool_steps":if g.pool_every>0{pool_steps.min(steps.saturating_sub(1).saturating_sub(pool_start))}else{0},"pool_layers":(2..26).filter(|i|g.pool_every>0&&i%g.pool_every==0).count(),"pool_workspace_bytes":if g.final_hybrid_every>0{m*D/4}else if work.pool.is_some(){m*D}else{0},"attention_head_chunk":g.attention_head_chunk,"wide_attention":g.wide_attention&&g.attention_groups==8&&g.direct_attention,"reuse_encoder":g.reuse_encoder,"execution_metrics":g.metrics(),"kv_cache":{"enabled":cache_enabled,"stored_tokens":if cache_enabled{stored}else{s},"logical_tokens":s,"replaced_weight_bytes":if cache_enabled{kv_weight_bytes}else{0},"stored_cache_bytes":if cache_enabled{kv_cache_bytes}else{0}},"memory":memory_report(),"trace":trace});
+        report["cfg"] = json!(guidance);
         report["profile_first_step_gpu_ms"] = json!(first_profile);
         report["profile_final_step_gpu_ms"] = json!(final_profile);
         report["profile_self_gpu_ms"] = json!(if profile_self {

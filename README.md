@@ -24,7 +24,7 @@
 
 - Qwen3 text encoder → Anima DiT → Qwen VAE → PNG, entirely in Rust and Metal.
 - Original BF16 checkpoints, fused GEMM/attention, phase-scoped memory and sequential seed reuse.
-- Euler and ER-SDE, LoRA, optional MLP quantization and negative attention guidance.
+- Euler and ER-SDE, multiple load-time LoRAs, standard classifier-free guidance (CFG) for non-distilled models, and optional MLP quantization / negative attention guidance.
 
 ## Quick start
 

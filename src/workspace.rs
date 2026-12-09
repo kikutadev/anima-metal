@@ -419,65 +419,71 @@ impl Work {
                     true,
                 );
             }
-            match &w.kv {
-                Kv::Weights { k, v, nk } => {
-                    g.linear(c, context, k, &self.proj, n, D, kdim, false);
-                    if let Some((map, _, _)) = spatial {
-                        g.dispatch(
-                            c,
-                            "norm_heads_spatial",
-                            &[&self.proj, nk, &self.cos, &self.sin, &self.k, map],
-                            &[&kshape, &rot],
-                            size(n * H, 1),
-                            32,
-                            true,
-                        );
-                    } else {
-                        g.dispatch(
-                            c,
-                            "norm_heads",
-                            &[&self.proj, nk, &self.cos, &self.sin, &self.k],
-                            &[&kshape, &rot],
-                            size(n * H, 1),
-                            32,
-                            true,
-                        );
+            if cross && g.cfg_negative.get() {
+                let neg = w.negative.as_ref().context("missing CFG negative K/V")?;
+                qshape[2] = neg.logical as u32;
+                (&neg.k, &neg.v, neg.stored)
+            } else {
+                match &w.kv {
+                    Kv::Weights { k, v, nk } => {
+                        g.linear(c, context, k, &self.proj, n, D, kdim, false);
+                        if let Some((map, _, _)) = spatial {
+                            g.dispatch(
+                                c,
+                                "norm_heads_spatial",
+                                &[&self.proj, nk, &self.cos, &self.sin, &self.k, map],
+                                &[&kshape, &rot],
+                                size(n * H, 1),
+                                32,
+                                true,
+                            );
+                        } else {
+                            g.dispatch(
+                                c,
+                                "norm_heads",
+                                &[&self.proj, nk, &self.cos, &self.sin, &self.k],
+                                &[&kshape, &rot],
+                                size(n * H, 1),
+                                32,
+                                true,
+                            );
+                        }
+                        if let Some((map, _, _)) = spatial {
+                            g.dispatch(
+                                c,
+                                "gemm_half_head_spatial",
+                                &[context, v, &self.v, map],
+                                &[&[n as u32, D as u32, kdim as u32]],
+                                size(D.div_ceil(64), n.div_ceil(64)),
+                                128,
+                                true,
+                            );
+                        } else if g.direct_v {
+                            g.dispatch(
+                                c,
+                                "gemm_half_head_major",
+                                &[context, v, &self.v],
+                                &[&[n as u32, D as u32, kdim as u32]],
+                                size(D.div_ceil(64), n.div_ceil(64)),
+                                128,
+                                true,
+                            );
+                        } else {
+                            g.linear(c, context, v, &self.proj, n, D, kdim, false);
+                            g.dispatch(
+                                c,
+                                "heads_layout",
+                                &[&self.proj, &self.v],
+                                &[&kshape, &[0]],
+                                size(n * D, 1),
+                                256,
+                                false,
+                            );
+                        }
+                        (&self.k, &self.v, n)
                     }
-                    if let Some((map, _, _)) = spatial {
-                        g.dispatch(
-                            c,
-                            "gemm_half_head_spatial",
-                            &[context, v, &self.v, map],
-                            &[&[n as u32, D as u32, kdim as u32]],
-                            size(D.div_ceil(64), n.div_ceil(64)),
-                            128,
-                            true,
-                        );
-                    } else if g.direct_v {
-                        g.dispatch(
-                            c,
-                            "gemm_half_head_major",
-                            &[context, v, &self.v],
-                            &[&[n as u32, D as u32, kdim as u32]],
-                            size(D.div_ceil(64), n.div_ceil(64)),
-                            128,
-                            true,
-                        );
-                    } else {
-                        g.linear(c, context, v, &self.proj, n, D, kdim, false);
-                        g.dispatch(
-                            c,
-                            "heads_layout",
-                            &[&self.proj, &self.v],
-                            &[&kshape, &[0]],
-                            size(n * D, 1),
-                            256,
-                            false,
-                        );
-                    }
-                    (&self.k, &self.v, n)
+                    Kv::Cached { k, v, stored } => (&*k, &*v, *stored),
                 }
-                Kv::Cached { k, v, stored } => (&*k, &*v, *stored),
             }
         };
         let (k, v, stored) = if pooled {
