@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current pass: unified generation lifecycle and real adapters
+
+Unify single/batch generation request validation, conditioning, phase reports and no-clobber output publication. Preserve existing CLI and per-seed results. Verify real ComfyUI graphs with actual DiT and LLM-adapter LoRAs, and compare original artwork with the same prompt/seed. Standard KSampler remains a separate acceptance gate.
+
 ## ComfyUI integration and adapter refactor
 
 Deliver an installable, independent native generation node with standard Comfy model folders, chainable DiT LoRA selection, cancellation of all child stages, batch IMAGE output and a real API workflow regression. Start with the existing native pipeline; standard MODEL/KSampler integration is a separate gate, not claimed by the generation node. Separate adapter planning from GPU folding, preflight real adapter files without GPU, preserve Anima BF16 rounding and CFG. Compare native outputs with stock ComfyUI on shared inputs where possible. Keep new gallery images private until explicit owner approval.
