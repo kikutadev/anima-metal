@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current pass: native VAE socket and bounded decode batches
+
+Use the native Anima decoder behind ordinary ComfyUI VAEDecode, accepting the unnormalized single-frame Wan21 latent directly and returning unclipped-to-8-bit IMAGE floats (clamped to [0,1]). Keep standalone normalized-latent PNG behavior unchanged. Share layer preparation across bounded groups of independent images, test exact per-image equivalence, validate inputs before GPU work, and supply an editor/API workflow.
+
 ## Current pass: geometry-scoped predictor and exact KV storage
 
 Keep spatial workspaces resident across different CFG token lengths, growing only token-dependent projection buffers as needed. Avoid the redundant full-length KV compaction when there is no padding; borrow existing scratch for padded contexts, preserving suffix validation. Compare varied context lengths, padded and unpadded inputs, and actual standard sampler output with the prior build.
