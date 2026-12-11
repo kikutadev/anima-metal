@@ -1,21 +1,62 @@
 // Native load-time LoRA folding. Only conventional DiT block adapters.
 use super::*;
 use safetensors::tensor::TensorView;
+mod plan;
+use plan::{checkpoint_aliases, plan_targets, Target};
+#[derive(Clone, Copy)]
+pub(crate) enum Scope {
+    All,
+    Text,
+    DiT,
+}
+impl Scope {
+    fn contains(self, key: &str) -> bool {
+        let text = key.contains(".llm_adapter.");
+        match self {
+            Self::All => true,
+            Self::Text => text,
+            Self::DiT => !text,
+        }
+    }
+}
+pub(crate) fn specs(env: &Environment) -> Result<Vec<(String, f32)>> {
+    if let Ok(raw) = env.var("ANIMA_LORAS") {
+        Ok(serde_json::from_str(&raw)?)
+    } else if let Ok(path) = env.var("ANIMA_LORA") {
+        Ok(vec![(
+            path,
+            env.var("ANIMA_LORA_SCALE")
+                .unwrap_or_else(|_| "1".into())
+                .parse()?,
+        )])
+    } else {
+        Ok(Vec::new())
+    }
+}
 pub(crate) struct AdapterSet(Vec<Adapter>);
 impl AdapterSet {
     pub fn load(specs: &[(String, f32)], base: &SafeTensors) -> Result<Self> {
+        let allowed = if specs.is_empty() {
+            HashMap::new()
+        } else {
+            checkpoint_aliases(base)?
+        };
         Ok(Self(
             specs
                 .iter()
-                .map(|(p, s)| Adapter::load(Path::new(p), *s, base))
+                .map(|(p, s)| Adapter::load_with_aliases(Path::new(p), *s, base, &allowed))
                 .collect::<Result<_>>()?,
         ))
     }
+    #[cfg(test)]
     pub fn report(&self) -> Result<Value> {
+        self.report_for(Scope::All)
+    }
+    pub(crate) fn report_for(&self, scope: Scope) -> Result<Value> {
         Ok(json!(self
             .0
             .iter()
-            .map(Adapter::report)
+            .map(|a| a.report_for(scope))
             .collect::<Result<Vec<_>>>()?))
     }
     pub fn fold(&self, g: &Gpu, key: &str, t: &TensorView, fp16: bool) -> Result<Option<Buffer>> {
@@ -42,19 +83,11 @@ impl AdapterSet {
         let mut down_all = Vec::new();
         let mut rank = 0usize;
         for a in selected {
-            let stem = &a.targets[key];
-            let st = SafeTensors::deserialize(&a.map)?;
-            let down = st.tensor(&format!("{stem}.lora_down.weight"))?;
-            let up = st.tensor(&format!("{stem}.lora_up.weight"))?;
+            let target = &a.targets[key];
+            let down = target.down.view(&a.map)?;
+            let up = target.up.view(&a.map)?;
             let r = down.shape()[0];
-            let alpha = st
-                .tensor(&format!("{stem}.alpha"))
-                .ok()
-                .map(|x| scalar(&x))
-                .transpose()?
-                .unwrap_or(r as f32);
-            let factor = a.scale * alpha / r as f32;
-            ensure!(factor.is_finite(), "nonfinite LoRA factor");
+            let factor = target.factor;
             if factor == 0. {
                 continue;
             }
@@ -105,22 +138,10 @@ impl AdapterSet {
 }
 pub struct Adapter {
     map: Mmap,
-    targets: HashMap<String, String>,
+    targets: HashMap<String, Target>,
     visited: std::cell::RefCell<std::collections::HashSet<String>>,
     scale: f32,
     name: String,
-}
-fn scalar(t: &TensorView) -> Result<f32> {
-    ensure!(
-        t.shape().iter().product::<usize>() == 1,
-        "alpha must be scalar"
-    );
-    Ok(match t.dtype() {
-        Dtype::BF16 => bf16::from_bits(u16::from_le_bytes(t.data().try_into()?)).to_f32(),
-        Dtype::F16 => f16::from_bits(u16::from_le_bytes(t.data().try_into()?)).to_f32(),
-        Dtype::F32 => f32::from_le_bytes(t.data().try_into()?),
-        _ => bail!("unsupported alpha dtype"),
-    })
 }
 fn float_data(t: &TensorView) -> Result<Vec<f32>> {
     let data = t.data();
@@ -144,67 +165,21 @@ fn float_data(t: &TensorView) -> Result<Vec<f32>> {
 }
 impl Adapter {
     pub fn load(path: &Path, scale: f32, base: &SafeTensors) -> Result<Self> {
+        Self::load_with_aliases(path, scale, base, &checkpoint_aliases(base)?)
+    }
+    fn load_with_aliases(
+        path: &Path,
+        scale: f32,
+        base: &SafeTensors,
+        allowed: &HashMap<String, String>,
+    ) -> Result<Self> {
         ensure!(
             scale.is_finite() && scale.abs() <= 4.0,
             "LoRA scale must be finite and within -4..4"
         );
         let map = unsafe { Mmap::map(&fs::File::open(path)?)? };
         let st = SafeTensors::deserialize(&map)?;
-        let mut allowed = HashMap::new();
-        for (key, t) in base.tensors() {
-            if let Some(k) = key
-                .strip_prefix("model.diffusion_model.")
-                .or_else(|| key.strip_prefix("net."))
-            {
-                if k.starts_with("blocks.") && k.ends_with(".weight") && t.shape().len() == 2 {
-                    let k = k.strip_suffix(".weight").unwrap();
-                    allowed.insert(format!("lora_unet_{}", k.replace('.', "_")), key.clone());
-                    allowed.insert(k.to_string(), key);
-                }
-            }
-        }
-        let mut targets = HashMap::new();
-        let mut stems = std::collections::HashSet::new();
-        for name in st.names() {
-            let stem = [".lora_down.weight", ".lora_up.weight", ".alpha"]
-                .iter()
-                .find_map(|s| name.strip_suffix(s))
-                .with_context(|| format!("unsupported LoRA tensor {name}"))?;
-            stems.insert(stem.to_string());
-        }
-        ensure!(!stems.is_empty(), "empty LoRA");
-        for stem in stems {
-            let key = allowed
-                .get(&stem)
-                .with_context(|| format!("unsupported LoRA target {stem}"))?;
-            ensure!(
-                targets.insert(key.clone(), stem.clone()).is_none(),
-                "duplicate LoRA target"
-            );
-            let w = base.tensor(key)?;
-            let down = st.tensor(&format!("{stem}.lora_down.weight"))?;
-            let up = st.tensor(&format!("{stem}.lora_up.weight"))?;
-            ensure!(
-                down.shape().len() == 2 && up.shape().len() == 2,
-                "LoRA matrices must be rank 2"
-            );
-            let rank = down.shape()[0];
-            ensure!(
-                rank > 0
-                    && rank <= 256
-                    && down.shape()[1] == w.shape()[1]
-                    && up.shape() == [w.shape()[0], rank],
-                "LoRA shape mismatch {stem}"
-            );
-            ensure!(
-                matches!(down.dtype(), Dtype::BF16 | Dtype::F16 | Dtype::F32)
-                    && matches!(up.dtype(), Dtype::BF16 | Dtype::F16 | Dtype::F32),
-                "unsupported LoRA dtype"
-            );
-            if let Ok(a) = st.tensor(&format!("{stem}.alpha")) {
-                ensure!(scalar(&a)?.is_finite(), "nonfinite alpha");
-            }
-        }
+        let targets = plan_targets(base, &st, &map, allowed, scale)?;
         Ok(Self {
             map,
             targets,
@@ -218,32 +193,36 @@ impl Adapter {
         })
     }
     pub fn report(&self) -> Result<Value> {
+        self.report_for(Scope::All)
+    }
+    fn report_for(&self, scope: Scope) -> Result<Value> {
+        let targets = self.targets.keys().filter(|k| scope.contains(k)).count();
+        let visited = self
+            .visited
+            .borrow()
+            .iter()
+            .filter(|k| scope.contains(k))
+            .count();
         ensure!(
-            self.visited.borrow().len() == self.targets.len(),
-            "not all LoRA targets were loaded"
+            visited == targets,
+            "not all LoRA targets were loaded: {visited}/{targets}"
         );
         Ok(
-            json!({"file":self.name,"scale":self.scale,"targets":self.targets.len(),"visited_targets":self.visited.borrow().len(),"method":"fp32 accumulation, bf16 weight rounding, optional fp16 conversion"}),
+            json!({"file":self.name,"scale":self.scale,"targets":targets,"visited_targets":visited,"total_targets":self.targets.len(),"method":"fp32 accumulation, bf16 weight rounding, optional fp16 conversion"}),
         )
     }
     pub fn fold(&self, g: &Gpu, key: &str, t: &TensorView, fp16: bool) -> Result<Option<Buffer>> {
-        let Some(stem) = self.targets.get(key) else {
+        let Some(target) = self.targets.get(key) else {
             return Ok(None);
         };
         self.visited.borrow_mut().insert(key.to_string());
         if self.scale == 0.0 {
             return Ok(None);
         }
-        let st = SafeTensors::deserialize(&self.map)?;
-        let down = st.tensor(&format!("{stem}.lora_down.weight"))?;
-        let up = st.tensor(&format!("{stem}.lora_up.weight"))?;
+        let down = target.down.view(&self.map)?;
+        let up = target.up.view(&self.map)?;
         let rank = down.shape()[0];
-        let alpha = match st.tensor(&format!("{stem}.alpha")) {
-            Ok(t) => scalar(&t)?,
-            Err(_) => rank as f32,
-        };
-        let factor = self.scale * alpha / rank as f32;
-        ensure!(factor.is_finite(), "invalid LoRA factor");
+        let factor = target.factor;
         if factor == 0.0 {
             return Ok(None);
         }
@@ -388,13 +367,24 @@ mod tests {
     }
 }
 
+pub fn inspect(args: &[String]) -> Result<()> {
+    ensure!(args.len() == 3, "usage: inspect-lora DIT LORA SCALE");
+    let map = unsafe { Mmap::map(&fs::File::open(&args[0])?)? };
+    let base = SafeTensors::deserialize(&map)?;
+    let adapter = Adapter::load(Path::new(&args[1]), args[2].parse()?, &base)?;
+    println!(
+        "{}",
+        json!({"file":adapter.name,"scale":adapter.scale,"targets":adapter.targets.len(),"text_targets":adapter.targets.keys().filter(|k|Scope::Text.contains(k)).count(),"dit_targets":adapter.targets.keys().filter(|k|Scope::DiT.contains(k)).count(),"validation":"tensor_mapping_shapes_dtypes_alpha_only"})
+    );
+    Ok(())
+}
+
 pub fn bench(args: &[String]) -> Result<()> {
     ensure!(args.len() == 2, "usage: lora-bench DIT LORA");
     let g = Gpu::new_for("all")?;
     let map = unsafe { Mmap::map(&fs::File::open(&args[0])?)? };
     let base = SafeTensors::deserialize(&map)?;
     let adapter = Adapter::load(Path::new(&args[1]), 1., &base)?;
-    let st = SafeTensors::deserialize(&adapter.map)?;
     let mut rows = Vec::new();
     for suffix in [
         "blocks.0.self_attn.q_proj.weight",
@@ -406,19 +396,13 @@ pub fn bench(args: &[String]) -> Result<()> {
             .keys()
             .find(|k| k.ends_with(suffix))
             .context("benchmark target missing")?;
-        let stem = &adapter.targets[key];
+        let target = &adapter.targets[key];
         let w = base.tensor(key)?;
-        let down = st.tensor(&format!("{stem}.lora_down.weight"))?;
-        let up = st.tensor(&format!("{stem}.lora_up.weight"))?;
+        let down = target.down.view(&adapter.map)?;
+        let up = target.up.view(&adapter.map)?;
         let rank = down.shape()[0];
         let (n, k) = (w.shape()[0], w.shape()[1]);
-        let factor = st
-            .tensor(&format!("{stem}.alpha"))
-            .ok()
-            .map(|a| scalar(&a))
-            .transpose()?
-            .unwrap_or(rank as f32)
-            / rank as f32;
+        let factor = target.factor;
         let (a, b) = (
             g.data(bytes(&float_data(&down)?)),
             g.data(bytes(&float_data(&up)?)),

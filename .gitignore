@@ -4,3 +4,11 @@
 *.safetensors
 *.f32
 *.bf16
+
+__pycache__/
+
+# Local artwork pending Stock approval
+/examples/garden.png
+/examples/fullbody-native.png
+/examples/astronomer.png
+/examples/botanical.png

@@ -5,7 +5,7 @@ pub(crate) const HELP: &str = "anima-metal — independent Rust / Metal inferenc
 USAGE
   anima-metal generate QWEN DIT VAE QWEN_TOKENIZER T5_TOKENIZER PROMPT_FILE WIDTH HEIGHT STEPS SEED OUTPUT.png [OPTIONS]
   anima-metal generate-batch QWEN DIT VAE QWEN_TOKENIZER T5_TOKENIZER PROMPT_FILE WIDTH HEIGHT STEPS SEEDS_CSV OUTPUT_DIRECTORY [OPTIONS]
-  anima-metal plan WIDTH HEIGHT STEPS [DiT OPTIONS]\n  anima-metal inspect-latent INPUT.f32 WIDTH HEIGHT\n  anima-metal encode QWEN DIT QWEN_TOKENIZER T5_TOKENIZER PROMPT_FILE OUTPUT.bf16
+  anima-metal plan WIDTH HEIGHT STEPS [DiT OPTIONS]\n  anima-metal inspect-latent INPUT.f32 WIDTH HEIGHT\n  anima-metal encode QWEN DIT QWEN_TOKENIZER T5_TOKENIZER PROMPT_FILE OUTPUT.bf16 [--lora=FILE --lora-scale=N]
   anima-metal denoise DIT CONTEXT WIDTH HEIGHT STEPS SEED OUTPUT.f32 [NOISE.f32] [OPTIONS]
   anima-metal decode VAE LATENT WIDTH HEIGHT OUTPUT.png
   anima-metal sparse-exec-bench
@@ -28,6 +28,7 @@ USAGE
   anima-metal patch-rgb BASE.png PATCH.png X Y LOCAL_X LOCAL_Y W H FADE OUTPUT.png
   anima-metal pool-bench
   anima-metal bake-lora BASE LORA SCALE OUTPUT.safetensors
+  anima-metal inspect-lora DIT LORA SCALE
   anima-metal lora-bench DIT LORA
   anima-metal vae-attention-bench
 
@@ -211,25 +212,8 @@ pub(crate) fn run() -> Result<()> {
     }
     if matches!(
         args.get(1).map(String::as_str),
-        Some("generate" | "denoise" | "generate-batch" | "denoise-batch" | "plan")
+        Some("generate" | "generate-batch" | "encode" | "denoise" | "denoise-batch" | "plan")
     ) {
-        for (flag, var) in [
-            ("--rope-spectral", "ANIMA_ROPE_SPECTRAL"),
-            ("--profile-dit", "ANIMA_PROFILE_DIT"),
-            ("--quant-adaptive", "ANIMA_QUANT_ADAPTIVE"),
-            ("--profile-final-dit", "ANIMA_PROFILE_FINAL_DIT"),
-            ("--profile-self", "ANIMA_PROFILE_SELF"),
-            ("--progressive-mid", "ANIMA_PROGRESSIVE_MID"),
-            ("--final-half-pv", "ANIMA_FINAL_HALF_PV"),
-            ("--final-sparse-spatial", "ANIMA_FINAL_SPARSE_SPATIAL"),
-            ("--final-mlp-sort", "ANIMA_FINAL_MLP_SORT"),
-            ("--final-mlp-compact", "ANIMA_FINAL_MLP_COMPACT"),
-        ] {
-            if let Some(i) = args.iter().position(|x| x == flag) {
-                args.remove(i);
-                std::env::set_var(var, "1");
-            }
-        }
         let mut adapters: Vec<(String, Option<f32>)> = Vec::new();
         let mut i = 2;
         while i < args.len() {
@@ -256,6 +240,28 @@ pub(crate) fn run() -> Result<()> {
                 .map(|(p, s)| (p, s.unwrap_or(1.)))
                 .collect();
             std::env::set_var("ANIMA_LORAS", serde_json::to_string(&adapters)?);
+        }
+    }
+    if matches!(
+        args.get(1).map(String::as_str),
+        Some("generate" | "denoise" | "generate-batch" | "denoise-batch" | "plan")
+    ) {
+        for (flag, var) in [
+            ("--rope-spectral", "ANIMA_ROPE_SPECTRAL"),
+            ("--profile-dit", "ANIMA_PROFILE_DIT"),
+            ("--quant-adaptive", "ANIMA_QUANT_ADAPTIVE"),
+            ("--profile-final-dit", "ANIMA_PROFILE_FINAL_DIT"),
+            ("--profile-self", "ANIMA_PROFILE_SELF"),
+            ("--progressive-mid", "ANIMA_PROGRESSIVE_MID"),
+            ("--final-half-pv", "ANIMA_FINAL_HALF_PV"),
+            ("--final-sparse-spatial", "ANIMA_FINAL_SPARSE_SPATIAL"),
+            ("--final-mlp-sort", "ANIMA_FINAL_MLP_SORT"),
+            ("--final-mlp-compact", "ANIMA_FINAL_MLP_COMPACT"),
+        ] {
+            if let Some(i) = args.iter().position(|x| x == flag) {
+                args.remove(i);
+                std::env::set_var(var, "1");
+            }
         }
         for (prefix, var) in [
             ("--rope-reference=", "ANIMA_ROPE_REFERENCE"),
@@ -431,6 +437,9 @@ pub(crate) fn run() -> Result<()> {
     }
     if args.get(1).map(String::as_str) == Some("bake-lora") {
         return lora::bake(&args[2..]);
+    }
+    if args.get(1).map(String::as_str) == Some("inspect-lora") {
+        return lora::inspect(&args[2..]);
     }
     if args.get(1).map(String::as_str) == Some("lora-bench") {
         return lora::bench(&args[2..]);

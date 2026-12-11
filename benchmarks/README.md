@@ -165,10 +165,10 @@ MFlux uses its stock BF16 compute and quantizes eligible transformer layers at l
 
 | Image | Resolution | Steps | Time | Peak |
 |---|---:|---:|---:|---:|
-| [Moonlit garden](../examples/garden.png) | 1024×1280 | 8 | 39.18 s | 3.95 GiB |
-| [Conservatory](../examples/fullbody-native.png) | 1152×1536 | 8 | 58.61 s | 3.72 GiB |
-| [Astronomer](../examples/astronomer.png) | 2048×2048 | 8 | 164.79 s | 3.94 GiB |
-| [Botanical alchemist](../examples/botanical.png) | 2048×2048 | 4 | 103.02 s | 3.95 GiB |
+| Moonlit garden | 1024×1280 | 8 | 39.18 s | 3.95 GiB |
+| Conservatory | 1152×1536 | 8 | 58.61 s | 3.72 GiB |
+| Astronomer | 2048×2048 | 8 | 164.79 s | 3.94 GiB |
+| Botanical alchemist | 2048×2048 | 4 | 103.02 s | 3.95 GiB |
 
 Turbo v1.2 for the first three, Base v1.0 + turbo4 v3 LoRA for the last. [Garden report](garden.json) · [Conservatory report](fullbody-native.json) · [Astronomer report](astronomer-2k.json) · [Botanical report](vae-memory.json).
 

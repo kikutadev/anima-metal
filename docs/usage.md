@@ -35,6 +35,20 @@ target/release/anima-metal generate \
 
 The executable runs text, denoise and decode in separate native processes, releasing each phase's GPU allocations before the next. Output includes a JSON timing and memory report. Native RNG uses SplitMix64 + Box–Muller; a seed is not equivalent to an MLX/PyTorch seed.
 
+## ComfyUI
+
+Build the native executable as above. From the Anima Metal checkout, link the node package into your ComfyUI installation:
+
+```sh
+ln -s "$PWD/comfyui_anima_metal" /path/to/ComfyUI/custom_nodes/anima_metal
+export ANIMA_METAL_QWEN_TOKENIZER=/path/to/qwen-tokenizer.json
+export ANIMA_METAL_T5_TOKENIZER=/path/to/t5-tokenizer.json
+```
+
+Start ComfyUI with those environment variables. Place the model files in its normal `models/diffusion_models`, `models/text_encoders`, `models/vae` and `models/loras` folders. The optional `ANIMA_METAL_BIN` overrides the release executable path. Import [generate.json](../comfyui_anima_metal/workflows/generate.json), select your models, and connect one or more Anima Metal LoRA nodes to the generator. Base/Aesthetic use normal CFG (e.g. 4.5); distilled Turbo typically uses CFG 1. Output is a standard IMAGE batch, with consecutive seeds. The native node owns sampling; standard MODEL/KSampler integration is not yet available.
+
+Node registration and model discovery were verified on a real ComfyUI server. Full API rendering regression is still pending. CPU-side client tests: `python3 -m unittest discover -s comfyui_anima_metal/tests`. The real-server regression script is `scripts/check-comfyui.py`.
+
 ## Generate several variations
 
 Keep one prompt, size and step count; vary the seeds:
@@ -63,7 +77,9 @@ Use the non-distilled Base checkpoint, 30–50 steps, dense weights and normal g
 --lora=style.safetensors --lora-scale=0.8 --lora=detail.safetensors --lora-scale=0.35
 ```
 
-CFG>1 performs two DiT predictions per step with separate positive and negative K/V caches, shared model and scratch workspace, and FP32 velocity guidance in the Euler or ER-SDE update. Use a negative prompt file (empty text is allowed). It does not use NAG in this mode. Fixed-grid dense exact inference with KV cache is supported. Each LoRA defaults to scale 1, and conventional DiT block down/up/alpha tensors in FP16/BF16/FP32 are supported. Overlapping adapters are combined by concatenating ranks and scaling their up matrices in FP32; one BF16 rounding is applied before optional FP16 weight conversion. No merged checkpoint is written. All targets must be recognized and loaded; output JSON records the list. Text encoder adapters, LoKr and LoHa are not supported.
+CFG>1 performs two DiT predictions per step with separate positive and negative K/V caches, shared model and scratch workspace, and FP32 velocity guidance in the Euler or ER-SDE update. Use a negative prompt file (empty text is allowed). It does not use NAG in this mode. Fixed-grid dense exact inference with KV cache is supported. Each LoRA defaults to scale 1, and conventional DiT block down/up/alpha tensors in FP16/BF16/FP32 are supported. Overlapping adapters are combined by concatenating ranks and scaling their up matrices in FP32; one BF16 rounding is applied before optional FP16 weight conversion. No merged checkpoint is written. All targets must be recognized and loaded; output JSON records the list. Anima LLM-adapter linear targets are supported in the text phase; separate Qwen weights, LoKr and LoHa are not supported. Standalone encode and denoise must use matching LoRA settings. The native generate command handles both phases automatically.
+
+Use `anima-metal inspect-lora DIT LORA SCALE` to check target mapping, tensor shapes, dtypes and alpha without opening Metal. Conventional down/up and PEFT A/B keys are accepted. This is a structural check, not a render-quality test.
 
 ## Four-step LoRA (experimental)
 Use the Base v1.0 checkpoint from the Anima revision above and obtain [turbo4 v3](https://huggingface.co/sorryhyun/anima-turbo-4step/tree/67a5ce82b01cd84a3913d3e6b6ded6c62e4c61a3) separately. In the generate command select 4 steps and add:

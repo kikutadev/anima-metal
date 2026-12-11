@@ -69,3 +69,7 @@ cargo test --release --locked
 [実測結果](../benchmarks/README.md)。参照画像制御は未実装です。RGB仕上げ処理 `finish` は独立した後処理です。
 
 [出典とライセンス](../NOTICES.md)。モデル重みは同梱しません。ソースコードは[MITライセンス](../LICENSE)で公開します。
+
+## ComfyUI（実験的）
+
+[導入手順とワークフロー](usage.md#comfyui)。独自生成ノードと連結可能なLoRAノードを提供します。標準KSamplerとの統合は未対応です。AnimaのLLMアダプター内の線形重みも適用対象に追加しました。別体のQwen重みは対象外です。

@@ -1,0 +1,47 @@
+"""ComfyUI node contracts; native model execution stays in client.py."""
+import folder_paths
+import comfy.model_management as model_management
+from comfy.utils import ProgressBar
+from . import client
+
+class AnimaMetalLoRA:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"lora_name": (folder_paths.get_filename_list("loras"),),
+                             "strength": ("FLOAT", {"default": 0.8, "min": -4., "max": 4., "step": 0.05})},
+                "optional": {"previous": ("ANIMA_METAL_LORAS",)}}
+    RETURN_TYPES = ("ANIMA_METAL_LORAS",)
+    FUNCTION = "append"
+    CATEGORY = "Anima Metal"
+    def append(self, lora_name, strength, previous=()):
+        return ((*previous, (folder_paths.get_full_path_or_raise("loras", lora_name), strength)),)
+
+class AnimaMetalGenerate:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "dit": (folder_paths.get_filename_list("diffusion_models"),),
+            "qwen": (folder_paths.get_filename_list("text_encoders"),),
+            "vae": (folder_paths.get_filename_list("vae"),),
+            "positive": ("STRING", {"multiline": True, "default": "1girl, solo, illustration"}),
+            "negative": ("STRING", {"multiline": True, "default": "low quality, blurry"}),
+            "width": ("INT", {"default": 768, "min": 16, "max": 4096, "step": 16}),
+            "height": ("INT", {"default": 1024, "min": 16, "max": 4096, "step": 16}),
+            "steps": ("INT", {"default": 30, "min": 1, "max": 100}),
+            "seed": ("INT", {"default": 42, "min": 0, "max": 2**64-1}),
+            "cfg": ("FLOAT", {"default": 4.5, "min": 1., "max": 30., "step": 0.1}),
+            "sampler": (["er_sde", "euler"],),
+            "batch_count": ("INT", {"default": 1, "min": 1, "max": 32})},
+            "optional": {"loras": ("ANIMA_METAL_LORAS",)}}
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "generate"
+    CATEGORY = "Anima Metal"
+    def generate(self, dit, qwen, vae, positive, negative, width, height, steps, seed, cfg, sampler, batch_count, loras=()):
+        dit, qwen, vae = (folder_paths.get_full_path_or_raise(k, v) for k,v in
+                          [("diffusion_models", dit),("text_encoders", qwen),("vae", vae)])
+        client.validate(width,height,steps,seed,cfg,sampler,batch_count,loras)
+        model_management.unload_all_models()
+        model_management.soft_empty_cache()
+        bar = ProgressBar(steps*batch_count)
+        return (client.generate(qwen,dit,vae,positive,negative,width,height,steps,seed,cfg,sampler,batch_count,loras,
+                                model_management.throw_exception_if_processing_interrupted,bar.update_absolute),)

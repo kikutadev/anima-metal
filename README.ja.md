@@ -4,21 +4,15 @@
 
 [English](README.md) · [使い方](#使い方) · [ベンチマーク](benchmarks/README.md)
 
-<p align="center">
-  <a href="examples/garden.png"><img src="examples/garden.png" width="48%" alt="月夜の庭園"></a>
-  <a href="examples/fullbody-native.png"><img src="examples/fullbody-native.png" width="48%" alt="温室の全身イラスト"></a>
-</p>
+## ComfyUI（実験的）
 
-<p align="center">
-  <a href="examples/astronomer.png"><img src="examples/astronomer.png" width="48%" alt="天文学者、2048×2048"></a>
-  <a href="examples/botanical.png"><img src="examples/botanical.png" width="48%" alt="植物の錬金術師、2048×2048"></a>
-</p>
+[導入手順・ワークフロー](docs/usage.md#comfyui) — Anima Metal Generate と連結可能な LoRA ノード。
 
 ## 性能
 
 ![標準MFlux / MLXとの生成時間・ピークメモリ比較](assets/stock-quant.png)
 
-[計測条件・2Kの結果・生成画像](benchmarks/README.md)
+[計測条件・2Kの結果](benchmarks/README.md)
 
 ## 主な機能
 

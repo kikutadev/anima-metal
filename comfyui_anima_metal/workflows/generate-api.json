@@ -1,0 +1,29 @@
+{
+  "1": {
+    "class_type": "AnimaMetalGenerate",
+    "inputs": {
+      "dit": "anima-base-v1.0.safetensors",
+      "qwen": "qwen_3_06b_base.safetensors",
+      "vae": "qwen_image_vae.safetensors",
+      "positive": "1girl, adult woman, silver hair, winter garden, soft daylight, illustration",
+      "negative": "low quality, blurry",
+      "width": 768,
+      "height": 1024,
+      "steps": 30,
+      "seed": 42,
+      "cfg": 4.5,
+      "sampler": "er_sde",
+      "batch_count": 1
+    }
+  },
+  "2": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "filename_prefix": "AnimaMetal"
+    }
+  }
+}

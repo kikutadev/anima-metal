@@ -13,6 +13,11 @@ impl<'a> TextOps<'a> {
             t.dtype() == Dtype::BF16 && t.shape() == shape,
             "invalid {key}"
         );
+        if let Some(adapters) = &self.g.lora {
+            if let Some(buf) = adapters.fold(self.g, key, &t, false)? {
+                return Ok(buf);
+            }
+        }
         Ok(self.g.data(t.data()))
     }
     fn embedding(&self, key: &str, ids: &[u32], vocab: usize) -> Result<Buffer> {
@@ -324,7 +329,7 @@ pub fn encode(args: &[String]) -> Result<()> {
         !ids.is_empty() && q.len() <= 4096 && ids.len() <= 4096,
         "invalid prompt token count"
     );
-    let g = Gpu::new_for("text")?;
+    let mut g = Gpu::new_for("text")?;
     let map = unsafe { Mmap::map(&fs::File::open(&args[0])?)? };
     let mut text = TextOps {
         g: &g,
@@ -338,11 +343,12 @@ pub fn encode(args: &[String]) -> Result<()> {
     drop(text);
     drop(map);
     let map = unsafe { Mmap::map(&fs::File::open(&args[1])?)? };
-    let mut adapter = TextOps {
-        g: &g,
-        st: SafeTensors::deserialize(&map)?,
-        peak: 0,
-    };
+    let st = SafeTensors::deserialize(&map)?;
+    let specs = lora::specs(&Environment::capture())?;
+    if !specs.is_empty() {
+        g.lora = Some(lora::AdapterSet::load(&specs, &st)?);
+    }
+    let mut adapter = TextOps { g: &g, st, peak: 0 };
     let a0 = Instant::now();
     let result = adapter.adapter(&source, q.len(), &ids)?;
     let asec = a0.elapsed().as_secs_f64();
@@ -357,7 +363,7 @@ pub fn encode(args: &[String]) -> Result<()> {
     fs::write(&args[5], bytes(&out))?;
     println!(
         "{}",
-        json!({"qwen_ids":q,"t5_ids":ids,"context_tokens":n,"qwen_seconds":qsec,"adapter_seconds":asec,"total_seconds":t.elapsed().as_secs_f64(),"observed_metal_peak_bytes":qpeak.max(adapter.peak),"memory":crate::memory_report()})
+        json!({"qwen_ids":q,"t5_ids":ids,"context_tokens":n,"qwen_seconds":qsec,"adapter_seconds":asec,"total_seconds":t.elapsed().as_secs_f64(),"observed_metal_peak_bytes":qpeak.max(adapter.peak),"lora":g.lora.as_ref().map(|a|a.report_for(lora::Scope::Text)).transpose()?,"memory":crate::memory_report()})
     );
     Ok(())
 }

@@ -4,21 +4,15 @@
 
 [日本語](README.ja.md) · [Quick start](#quick-start) · [Benchmarks](benchmarks/README.md)
 
-<p align="center">
-  <a href="examples/garden.png"><img src="examples/garden.png" width="48%" alt="Moonlit garden portrait"></a>
-  <a href="examples/fullbody-native.png"><img src="examples/fullbody-native.png" width="48%" alt="Full-body character in a conservatory"></a>
-</p>
+## ComfyUI (experimental)
 
-<p align="center">
-  <a href="examples/astronomer.png"><img src="examples/astronomer.png" width="48%" alt="Astronomer, 2048 × 2048"></a>
-  <a href="examples/botanical.png"><img src="examples/botanical.png" width="48%" alt="Botanical alchemist, 2048 × 2048"></a>
-</p>
+[Installation and workflow](docs/usage.md#comfyui) — native Anima Metal Generate and chainable LoRA nodes.
 
 ## Performance
 
 ![Generation time and peak memory vs stock MFlux / MLX](assets/stock-quant.png)
 
-[Measurement conditions, 2K results and generated images](benchmarks/README.md)
+[Measurement conditions, 2K results](benchmarks/README.md)
 
 ## Native inference
 

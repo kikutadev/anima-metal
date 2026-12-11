@@ -426,7 +426,7 @@ impl Gpu {
             let belongs = match stage {
                 "sparse-bench" => sparse_exec_kernel_names().contains(&name),
                 "vfx" => name.starts_with("fx_"),
-                "text" => name.starts_with("text_"),
+                "text" => name.starts_with("text_") || name == "lora_fold",
                 "vae" => {
                     name.starts_with("vae_")
                         && match name {

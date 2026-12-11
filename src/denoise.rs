@@ -234,18 +234,7 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
     let weights = Weights {
         st: SafeTensors::deserialize(&map)?,
     };
-    let specs: Vec<(String, f32)> = if let Ok(raw) = env.var("ANIMA_LORAS") {
-        serde_json::from_str(&raw)?
-    } else if let Ok(path) = env.var("ANIMA_LORA") {
-        vec![(
-            path,
-            env.var("ANIMA_LORA_SCALE")
-                .unwrap_or_else(|_| "1".into())
-                .parse()?,
-        )]
-    } else {
-        Vec::new()
-    };
+    let specs = lora::specs(&env)?;
     if !specs.is_empty() {
         g.lora = Some(lora::AdapterSet::load(&specs, &weights.st)?);
     }
@@ -313,7 +302,11 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
         bits,
         negative.as_ref(),
     )?;
-    let lora_report = g.lora.as_ref().map(|a| a.report()).transpose()?;
+    let lora_report = g
+        .lora
+        .as_ref()
+        .map(|a| a.report_for(lora::Scope::DiT))
+        .transpose()?;
     g.lora = None;
     drop(weights);
     drop(map);
