@@ -6,7 +6,7 @@
 
 ## ComfyUI（実験的）
 
-[導入手順・ワークフロー](docs/usage.md#comfyui) — Anima Metal Generate と連結可能な LoRA ノード。
+[導入手順・ワークフロー](docs/usage.md#comfyui) — 標準KSampler・CLIPTextEncode・LoraLoaderModelOnly・VAEDecode、および独立したネイティブ生成ノード。
 
 ## 性能
 

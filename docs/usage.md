@@ -37,17 +37,34 @@ The executable runs text, denoise and decode in separate native processes, relea
 
 ## ComfyUI
 
-Build the native executable as above. From the Anima Metal checkout, link the node package into your ComfyUI installation:
+Build the Rust executable, then link the independent node package into ComfyUI:
 
 ```sh
 ln -s "$PWD/comfyui_anima_metal" /path/to/ComfyUI/custom_nodes/anima_metal
+```
+
+Place the checkpoints in the usual `models/diffusion_models`, `models/text_encoders`, `models/vae`, and `models/loras` directories. Set `ANIMA_METAL_BIN` if the executable is outside `target/release`.
+
+### Standard sampler workflow
+
+Open [ksampler.json](../comfyui_anima_metal/workflows/ksampler.json) in the editor or use [the API graph](../comfyui_anima_metal/workflows/ksampler-stock-clip-api.json). Select a BF16 Anima DiT in Anima Metal Model, the Qwen encoder in CLIPLoader, and Qwen Image VAE in VAELoader. The standard CLIPLoader auto-detects Anima Qwen with type stable_diffusion. Use a 16-channel single-frame latent (EmptyHunyuanLatentVideo, length 1), ordinary KSampler, and VAEDecode. Euler and ER-SDE with simple schedule are verified. Base/Aesthetic use CFG 4.5; distilled Turbo typically uses CFG 1. The sampler controls noise and sigmas; the native process owns DiT weights, velocity prediction and the context KV cache. Stock CLIP and VAE are ComfyUI operations.
+
+Connect ordinary LoraLoaderModelOnly nodes in sequence after Anima Metal Model, or use the chainable Anima Metal LoRA inputs. Ordinary matrix-factor LoRA including the Anima LLM adapter is supported; arbitrary model hooks, ControlNet, LoHa/LoKr/DoRA and separate native Qwen weight patches are not supported. Native text conditions must be encoded using the same patched MODEL that is sampled. Other samplers and controls have not been qualified.
+
+### Fully native text and generation
+
+For [native text encoding](../comfyui_anima_metal/workflows/ksampler-api.json) or [the independent generator](../comfyui_anima_metal/workflows/generate.json), additionally set these before starting ComfyUI:
+
+```sh
 export ANIMA_METAL_QWEN_TOKENIZER=/path/to/qwen-tokenizer.json
 export ANIMA_METAL_T5_TOKENIZER=/path/to/t5-tokenizer.json
 ```
 
-Start ComfyUI with those environment variables. Place the model files in its normal `models/diffusion_models`, `models/text_encoders`, `models/vae` and `models/loras` folders. The optional `ANIMA_METAL_BIN` overrides the release executable path. Import [generate.json](../comfyui_anima_metal/workflows/generate.json), select your models, and connect one or more Anima Metal LoRA nodes to the generator. Base/Aesthetic use normal CFG (e.g. 4.5); distilled Turbo typically uses CFG 1. Outputs are a standard IMAGE batch and a ComfyUI Wan21 LATENT batch (16 channels, one temporal frame), with consecutive seeds. Connect the second output to standard VAEDecode with Qwen Image VAE. The native node owns sampling; standard MODEL/KSampler integration is not yet available.
+Anima Metal Generate runs the native encoder, sampler and VAE, returning IMAGE and Wan21 LATENT batches. The standard MODEL path with stock CLIP does not require these tokenizer files.
 
-Actual ComfyUI API graphs pass single/batch rendering and zero/active strength for simultaneous Turbo LoRA v0.2 and Highres/Aesthetic Boost. The LATENT output also decodes with standard VAELoader/VAEDecode. At 256×256, 2 steps, stock CPU VAE and native Metal VAE had RGB MAE 0.944/255 (not identical). CPU-side client tests: `python3 -m unittest discover -s comfyui_anima_metal/tests`. The real-server regression script is `scripts/check-comfyui.py`.
+### Verification
+
+Real ComfyUI 0.37.0 API regressions use Base v1.0, 256×256, 2 steps, seed 42 and two real LoRAs (Turbo LoRA v0.2 and Highres/Aesthetic Boost). Single/batch parity, strength-zero identity, nonzero output change, and ordinary LoraLoaderModelOnly versus custom adapter parity pass. Native velocity matches one-step native CLI results exactly on three matched-input cases, including a geometry change. Stock CLIP weighted text and ER-SDE work, including the six-graph combined standard-LoRA regression without external tokenizer files; the corresponding stock CPU MODEL comparison differs by RGB MAE 8.954/255 on one two-step image (not aesthetic equivalence). Aesthetic v1.1 also completed two 768×1024, 24-step KSampler renders. See `scripts/check-comfyui.py --help`, `scripts/check-predictor.py --help`, and `python3 -m unittest discover -s comfyui_anima_metal/tests`. No general speedup is claimed.
 
 ## Generate several variations
 

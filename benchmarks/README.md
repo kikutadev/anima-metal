@@ -58,22 +58,12 @@ The latest six outputs are pixel-identical to the respective earlier configurati
 | 8-bit | 9.40 | 30.41 |
 | 4-bit | 29.08 | 37.37 |
 
-MAE measures pixel differences, not aesthetic quality. All output images are included below. Earlier dense repeats, controlled DiT tests and kernel experiments are reported separately in the research sections.
+MAE measures pixel differences, not aesthetic quality. Generated comparison images are retained locally, not distributed. Earlier dense repeats, controlled DiT tests and kernel experiments are reported separately in the research sections.
 
-## Generated images
+## Output verification
 
-| | Dense | 8-bit | 4-bit |
-|---|---|---|---|
-| Anima Metal | ![Dense](../examples/stock-rust.png) | ![INT8](../examples/stock-q8-rust.png) | ![INT4](../examples/stock-q4-rust.png) |
-| MFlux / MLX | ![BF16](../examples/stock-mlx.png) | ![Q8](../examples/stock-q8-mlx.png) | ![Q4](../examples/stock-q4-mlx.png) |
 
 All six 1024×1280 outputs reproduce the pixels of their respective earlier runs.
-
-### 2048×2048
-
-| Anima Metal | MFlux / MLX |
-|---|---|
-| [![2K native](../examples/stock-2k-rust.png)](../examples/stock-2k-rust.png) | [![2K MLX](../examples/stock-2k-mlx.png)](../examples/stock-2k-mlx.png) |
 
 ## Reproduce
 
@@ -103,10 +93,6 @@ These experiments are retained for reproducibility. They are not the current sto
 
 M1 Max, Turbo v1.1, 1024×1280, 8 Euler steps. Identical checkpoint, initial FP32 noise, BF16 text context, schedule and common VAE. MLX 0.32.4 / MFlux 0.24.0 use standard MLX kernels, FP16 attention/MLP and a 1 GiB allocator cache limit. Both engines quantize the same 56 MLP projections using groups of 64; the selective INT4 mode retains blocks 0, 1, 26 and 27 at INT8. Quantization formats and attention arithmetic still differ. The MLX configuration here is **not** the stock end-to-end CLI. Both peak values are macOS process lifetime physical footprint measured using proc_pid_rusage. Setup and decoding are excluded from the DiT times. One run per configuration, sequential under one GPU lease; cache and host load were not isolated. Native GPU command spans were 32.57, 32.61 and 33.29 s for dense, INT8 and INT4: the wall-clock quantization advantage in this pass does not establish a GPU-compute speedup.
 
-| | 16-bit | INT8 | Selective INT4 |
-|---|---|---|---|
-| Anima Metal | ![Dense](../examples/controlled-rust-16.png) | ![INT8](../examples/controlled-rust-8.png) | ![INT4](../examples/controlled-rust-4.png) |
-| MLX | ![Dense](../examples/controlled-mlx-16.png) | ![INT8](../examples/controlled-mlx-8.png) | ![INT4](../examples/controlled-mlx-4.png) |
 
 The common-input experiment also evaluated K=64 quantized tiling and one-projection FP16 staging. They produced bit-identical native latents and PNGs versus the existing quantized path, but increased DiT wall time (INT8: 34.32 → 35.22 s; INT4: 35.03 → 41.06 s). They remain opt-in research only; the default path is unchanged. The staging workspace is 32 MiB. The isolated projection benchmark uses real weights and five measured repeats; its apparent gains did not generalize to the full model.
 
@@ -154,10 +140,6 @@ Historical single-run sweep before checkpoint conversion optimization.
 
 MFlux uses its stock BF16 compute and quantizes eligible transformer layers at load time; native uses mainly FP16 compute and quantizes only MLP weights (four protected blocks remain INT8 in INT4 mode). Different quantization scopes and random streams: this is a practical CLI comparison, not equal numerical precision. The OS process footprint includes initialization; no prequantized checkpoint or low-RAM mode was tested. MAE measures pixel changes relative to each engine's own dense output, not subjective quality.
 
-| | Dense | 8-bit | 4-bit |
-|---|---|---|---|
-| Anima Metal | ![Dense](../examples/stock-rust.png) | ![INT8](../examples/stock-q8-rust.png) | ![INT4](../examples/stock-q4-rust.png) |
-| MFlux / MLX | ![BF16](../examples/stock-mlx.png) | ![Q8](../examples/stock-q8-mlx.png) | ![Q4](../examples/stock-q4-mlx.png) |
 
 [Historical raw report](common-precision-v11.json). Historical unequal-preset measurements: [Q4](stock-mlx-q4-v11.json) · [Q8](stock-mlx-q8-v11.json); not an isolated precision comparison.
 
@@ -186,11 +168,6 @@ Turbo v1.2 for the first three, Base v1.0 + turbo4 v3 LoRA for the last. [Garden
 
 ![DiT memory by MLP precision](../assets/mlp-memory.svg)
 
-<p align="center">
-<a href="../examples/mlp-16.png"><img src="../examples/mlp-16.png" width="32%" alt="16-bit MLP"></a>
-<a href="../examples/mlp-8.png"><img src="../examples/mlp-8.png" width="32%" alt="8-bit MLP"></a>
-<a href="../examples/mlp-4.png"><img src="../examples/mlp-4.png" width="32%" alt="Selective 4-bit MLP"></a>
-</p>
 
 | MLP | DiT time | RGB MAE (/255) |
 |---|---:|---:|
@@ -204,9 +181,5 @@ Turbo v1.2 for the first three, Base v1.0 + turbo4 v3 LoRA for the last. [Garden
 
 ![DiT time for the initial Rust implementation and MLX](../assets/mlx-historical.svg)
 
-<p align="center">
-<a href="../examples/reference-rust.png"><img src="../examples/reference-rust.png" width="48%" alt="Initial Rust pipeline, 1024×1280"></a>
-<a href="../examples/reference-mlx.png"><img src="../examples/reference-mlx.png" width="48%" alt="MLX reference, 1024×1280"></a>
-</p>
 
-Left: initial Rust implementation. Right: MLX reference. Same context and initial noise, 8 steps; RGB MAE 3.35/255 at 1024×1280. The [historical raw measurements](mlx-reference.json) predate the exact preset and later optimizations. MLX allocator memory and Rust OS physical footprint are not comparable.
+Same context and initial noise, 8 steps; RGB MAE 3.35/255 at 1024×1280. The [historical raw measurements](mlx-reference.json) predate the exact preset and later optimizations. MLX allocator memory and Rust OS physical footprint are not comparable.

@@ -1,0 +1,89 @@
+"""Resident subprocess protocol; no PyTorch DiT allocation."""
+import contextlib
+import json
+import logging
+import os
+import select
+import subprocess
+import tempfile
+
+import numpy as np
+import torch
+from comfy import model_management
+from .client import child_env
+
+class Predictor:
+    def __init__(self, command):
+        self.command = command
+        self.child = None
+
+    @contextlib.contextmanager
+    def session(self):
+        with tempfile.TemporaryFile() as log:
+            self.child = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                          stderr=log, bufsize=0, env=child_env())
+            try:
+                if self.read(6) != b"ready\n":
+                    raise RuntimeError("Native predictor startup failed")
+                yield self
+            except (EOFError, BrokenPipeError, RuntimeError) as exc:
+                if self.child.poll() is not None or isinstance(exc, (EOFError, BrokenPipeError)):
+                    log.seek(0)
+                    raise RuntimeError("Anima predictor failed: " + log.read().decode(errors="replace")[-8192:]) from exc
+                raise
+            finally:
+                child, self.child = self.child, None
+                try:
+                    child.stdin.close()
+                except BrokenPipeError:
+                    pass
+                try:
+                    child.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    child.terminate()
+                    try:
+                        child.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+                        child.wait()
+                child.stdout.close()
+                log.seek(0)
+                if child.returncode == 0:
+                    logging.info("Anima Metal predictor: %s",log.read().decode(errors="replace")[-8192:])
+
+    def read(self, size):
+        result = bytearray(size)
+        view = memoryview(result)
+        fd = self.child.stdout.fileno()
+        while view:
+            model_management.throw_exception_if_processing_interrupted()
+            if select.select([fd], [], [], 0.25)[0]:
+                n = os.readv(fd, [view[:65536]])
+                if not n:
+                    raise EOFError("Native predictor closed stdout")
+                view = view[n:]
+        return result
+
+    def write(self, data):
+        view = memoryview(data).cast("B")
+        fd = self.child.stdin.fileno()
+        while view:
+            model_management.throw_exception_if_processing_interrupted()
+            if select.select([], [fd], [], 0.25)[1]:
+                n = os.write(fd, view[:65536])
+                if not n:
+                    raise EOFError("Native predictor closed stdin")
+                view = view[n:]
+
+    def evaluate(self, x, sigma, context):
+        _, _, _, h, w = x.shape
+        ctx = context.detach().cpu().to(torch.bfloat16).contiguous().view(torch.int16).numpy().astype("<i2",copy=False)
+        latent = x.detach().cpu().float().contiguous().numpy().astype("<f4",copy=False)
+        self.write(json.dumps(dict(width=w*8,height=h*8,tokens=context.shape[1],sigma=float(sigma)),allow_nan=False).encode()+b"\n")
+        self.write(latent)
+        self.write(ctx)
+        raw = self.read(16*h*w*4)
+        out = np.frombuffer(raw,dtype="<f4").reshape(1,16,1,h,w)
+        if not np.isfinite(out).all():
+            raise RuntimeError("Nonfinite native velocity")
+        return torch.from_numpy(out).to(x.device)

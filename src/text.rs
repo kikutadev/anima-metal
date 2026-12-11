@@ -342,28 +342,101 @@ pub fn encode(args: &[String]) -> Result<()> {
     let qpeak = text.peak;
     drop(text);
     drop(map);
-    let map = unsafe { Mmap::map(&fs::File::open(&args[1])?)? };
+    let (out, report) = adapter_context(&mut g, &args[1], &source, q.len(), &ids, None)?;
+    fs::write(&args[5], bytes(&out))?;
+    println!(
+        "{}",
+        json!({"qwen_ids":q,"t5_ids":ids,"context_tokens":out.len()/TD,"qwen_seconds":qsec,"adapter_seconds":report["adapter_seconds"],"total_seconds":t.elapsed().as_secs_f64(),"observed_metal_peak_bytes":qpeak.max(report["observed_metal_peak_bytes"].as_u64().unwrap_or(0)),"lora":report["lora"],"memory":crate::memory_report()})
+    );
+    Ok(())
+}
+
+fn adapter_context(
+    g: &mut Gpu,
+    dit: &str,
+    source: &Buffer,
+    source_tokens: usize,
+    ids: &[u32],
+    weights: Option<&[f32]>,
+) -> Result<(Vec<u16>, Value)> {
+    ensure!(
+        (1..=4096).contains(&source_tokens) && (1..=4096).contains(&ids.len()),
+        "invalid text token count"
+    );
+    ensure!(
+        ids.iter().all(|&v| v < 32128),
+        "T5 token exceeds vocabulary"
+    );
+    if let Some(w) = weights {
+        ensure!(
+            w.len() == ids.len() && w.iter().all(|v| v.is_finite()),
+            "invalid T5 token weights"
+        );
+    }
+    let map = unsafe { Mmap::map(&fs::File::open(dit)?)? };
     let st = SafeTensors::deserialize(&map)?;
     let specs = lora::specs(&Environment::capture())?;
     if !specs.is_empty() {
         g.lora = Some(lora::AdapterSet::load(&specs, &st)?);
     }
-    let mut adapter = TextOps { g: &g, st, peak: 0 };
-    let a0 = Instant::now();
-    let result = adapter.adapter(&source, q.len(), &ids)?;
-    let asec = a0.elapsed().as_secs_f64();
-    let n = ids.len().max(512);
-    let mut out = vec![0u16; n * TD];
+    let mut adapter = TextOps { g, st, peak: 0 };
+    let start = Instant::now();
+    let result = adapter.adapter(source, source_tokens, ids)?;
     let val =
         unsafe { std::slice::from_raw_parts(result.contents().cast::<f32>(), ids.len() * TD) };
     ensure!(val.iter().all(|x| x.is_finite()), "nonfinite text context");
+    let mut out = vec![0u16; ids.len().max(512) * TD];
     for (i, &v) in val.iter().enumerate() {
-        out[i] = bf16::from_f32(v).to_bits();
+        let weighted = weights.map_or(v, |w| v * w[i / TD]);
+        let b = bf16::from_f32(weighted);
+        ensure!(b.is_finite(), "nonfinite weighted context");
+        out[i] = b.to_bits();
     }
-    fs::write(&args[5], bytes(&out))?;
-    println!(
-        "{}",
-        json!({"qwen_ids":q,"t5_ids":ids,"context_tokens":n,"qwen_seconds":qsec,"adapter_seconds":asec,"total_seconds":t.elapsed().as_secs_f64(),"observed_metal_peak_bytes":qpeak.max(adapter.peak),"lora":g.lora.as_ref().map(|a|a.report_for(lora::Scope::Text)).transpose()?,"memory":crate::memory_report()})
+    let report = json!({"adapter_seconds":start.elapsed().as_secs_f64(),"observed_metal_peak_bytes":adapter.peak,"lora":g.lora.as_ref().map(|a|a.report_for(lora::Scope::Text)).transpose()?});
+    Ok((out, report))
+}
+
+/// Accept Qwen hidden states and T5 token weights from an external CLIP encoder.
+pub(crate) fn adapt_context(args: &[String]) -> Result<()> {
+    ensure!(
+        args.len() == 4,
+        "usage: adapt-context DIT SOURCE_F32 TOKENS_JSON OUTPUT_CONTEXT"
     );
+    let file = fs::File::open(&args[1])?;
+    let bytes_len = file.metadata()?.len() as usize;
+    ensure!(
+        bytes_len > 0 && bytes_len % (TD * 4) == 0 && bytes_len <= 4096 * TD * 4,
+        "invalid source context size"
+    );
+    let raw = fs::read(&args[1])?;
+    ensure!(
+        raw.len() == bytes_len
+            && raw
+                .chunks_exact(4)
+                .all(|x| f32::from_le_bytes(x.try_into().unwrap()).is_finite()),
+        "invalid source context"
+    );
+    let tokens: Value = serde_json::from_slice(&fs::read(&args[2])?)?;
+    let ids: Vec<u32> = serde_json::from_value(tokens["ids"].clone())?;
+    let weights: Vec<f32> = serde_json::from_value(tokens["weights"].clone())?;
+    ensure!(
+        (1..=4096).contains(&ids.len())
+            && ids.len() == weights.len()
+            && ids.iter().all(|&v| v < 32128)
+            && weights.iter().all(|v| v.is_finite()),
+        "invalid T5 token sequence"
+    );
+    let mut g = Gpu::new_for("text")?;
+    let source = g.data(&raw);
+    let (out, report) = adapter_context(
+        &mut g,
+        &args[0],
+        &source,
+        bytes_len / (TD * 4),
+        &ids,
+        Some(&weights),
+    )?;
+    fs::write(&args[3], bytes(&out))?;
+    println!("{report}");
     Ok(())
 }

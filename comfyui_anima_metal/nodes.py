@@ -2,7 +2,30 @@
 import folder_paths
 import comfy.model_management as model_management
 from comfy.utils import ProgressBar
-from . import client
+from . import client, native_model
+
+class AnimaMetalModel:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required":{"dit":(folder_paths.get_filename_list("diffusion_models"),)},
+                "optional":{"loras":("ANIMA_METAL_LORAS",)}}
+    RETURN_TYPES=("MODEL",)
+    FUNCTION="load"
+    CATEGORY="Anima Metal"
+    def load(self,dit,loras=()):
+        return (native_model.load_model(folder_paths.get_full_path_or_raise("diffusion_models",dit),loras),)
+
+class AnimaMetalTextEncode:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required":{"model":("MODEL",),"qwen":(folder_paths.get_filename_list("text_encoders"),),
+                           "text":("STRING",{"multiline":True,"default":""})}}
+    RETURN_TYPES=("CONDITIONING",)
+    FUNCTION="encode"
+    CATEGORY="Anima Metal"
+    def encode(self,model,qwen,text):
+        return (native_model.encode(model,folder_paths.get_full_path_or_raise("text_encoders",qwen),text),)
+
 
 class AnimaMetalLoRA:
     @classmethod

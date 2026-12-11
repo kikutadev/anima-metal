@@ -7,12 +7,26 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 spec=importlib.util.spec_from_file_location("anima_client",Path(__file__).resolve().parents[1]/"client.py")
 client=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(client)
 
 class ClientTests(unittest.TestCase):
+    def test_binary_without_tokenizers(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            exe=root/"bin"
+            exe.touch()
+            exe.chmod(0o700)
+            with patch.dict(os.environ,{"ANIMA_METAL_BIN":str(exe),"ANIMA_METAL_QWEN_TOKENIZER":str(root/"missing"),"ANIMA_METAL_T5_TOKENIZER":str(root/"missing2"),"ANIMA_RESEARCH":"1"}):
+                self.assertEqual(client.binary(),exe.resolve())
+                with self.assertRaises(RuntimeError):
+                    client.engine()
+                self.assertNotIn("ANIMA_RESEARCH",client.child_env())
+                self.assertNotIn("ANIMA_METAL_BIN",client.child_env())
+
     def test_commands(self):
         with tempfile.TemporaryDirectory() as d:
             a=Path(d)/"adapter.safetensors"

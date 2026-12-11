@@ -11,6 +11,7 @@ mod lora;
 mod metrics;
 mod model;
 mod pipeline;
+mod predictor;
 mod region;
 mod sampler;
 #[cfg(test)]

@@ -8,6 +8,8 @@ USAGE
   anima-metal plan WIDTH HEIGHT STEPS [DiT OPTIONS]\n  anima-metal inspect-latent INPUT.f32 WIDTH HEIGHT\n  anima-metal encode QWEN DIT QWEN_TOKENIZER T5_TOKENIZER PROMPT_FILE OUTPUT.bf16 [--lora=FILE --lora-scale=N]
   anima-metal denoise DIT CONTEXT WIDTH HEIGHT STEPS SEED OUTPUT.f32 [NOISE.f32] [OPTIONS]
   anima-metal decode VAE LATENT WIDTH HEIGHT OUTPUT.png
+  anima-metal predict-server DIT [--lora=FILE --lora-scale=N]
+  anima-metal adapt-context DIT SOURCE_F32 TOKENS_JSON OUTPUT_CONTEXT [--lora=FILE --lora-scale=N]
   anima-metal sparse-exec-bench
   anima-metal qkv-bench DIT
   anima-metal gemm-bench DIT
@@ -212,7 +214,16 @@ pub(crate) fn run() -> Result<()> {
     }
     if matches!(
         args.get(1).map(String::as_str),
-        Some("generate" | "generate-batch" | "encode" | "denoise" | "denoise-batch" | "plan")
+        Some(
+            "generate"
+                | "generate-batch"
+                | "encode"
+                | "denoise"
+                | "denoise-batch"
+                | "plan"
+                | "predict-server"
+                | "adapt-context"
+        )
     ) {
         let mut adapters: Vec<(String, Option<f32>)> = Vec::new();
         let mut i = 2;
@@ -434,6 +445,12 @@ pub(crate) fn run() -> Result<()> {
             );
             std::env::set_var("ANIMA_MLP_BITS", bits);
         }
+    }
+    if args.get(1).map(String::as_str) == Some("adapt-context") {
+        return text::adapt_context(&args[2..]);
+    }
+    if args.get(1).map(String::as_str) == Some("predict-server") {
+        return predictor::run(&args[2..]);
     }
     if args.get(1).map(String::as_str) == Some("bake-lora") {
         return lora::bake(&args[2..]);

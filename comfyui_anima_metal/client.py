@@ -9,17 +9,20 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 
+def binary():
+    path = Path(os.environ.get("ANIMA_METAL_BIN", ROOT / "target/release/anima-metal")).expanduser().resolve()
+    if not path.is_file() or not os.access(path, os.X_OK):
+        raise RuntimeError(f"Missing or non-executable Anima Metal binary: {path}")
+    return path
+
 def engine():
-    paths = [Path(os.environ.get("ANIMA_METAL_BIN", ROOT / "target/release/anima-metal")),
-             Path(os.environ.get("ANIMA_METAL_QWEN_TOKENIZER", ROOT / "assets/qwen-tokenizer.json")),
+    paths = [Path(os.environ.get("ANIMA_METAL_QWEN_TOKENIZER", ROOT / "assets/qwen-tokenizer.json")),
              Path(os.environ.get("ANIMA_METAL_T5_TOKENIZER", ROOT / "assets/t5-tokenizer.json"))]
     paths = [p.expanduser().resolve() for p in paths]
     for p in paths:
         if not p.is_file():
             raise RuntimeError(f"Missing Anima Metal asset: {p}; see installation instructions.")
-    if not os.access(paths[0], os.X_OK):
-        raise RuntimeError("Anima Metal binary is not executable.")
-    return paths
+    return [binary(), *paths]
 
 def validate(width, height, steps, seed, cfg, sampler, count, loras):
     if not (16 <= width <= 4096 and 16 <= height <= 4096 and width % 16 == height % 16 == 0):
@@ -45,11 +48,14 @@ def command(binary, qwen, dit, vae, qt, tt, positive, negative, output,
         cmd.extend((f"--lora={path}", f"--lora-scale={scale}"))
     return cmd
 
+def child_env():
+    return {k:v for k,v in os.environ.items() if not k.startswith("ANIMA_")}
+
 def run(cmd, log, interrupted, progress, total):
     # Anima generates through separate encode, denoise and decode processes.
     # Cancel only the owned process group, including descendant stages.
     with log.open("wb") as stream:
-        proc = subprocess.Popen(cmd, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
+        proc = subprocess.Popen(cmd, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True, env=child_env())
         offset, pending, completed = 0, b"", 0
         try:
             while True:

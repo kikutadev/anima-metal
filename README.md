@@ -6,7 +6,7 @@
 
 ## ComfyUI (experimental)
 
-[Installation and workflow](docs/usage.md#comfyui) — native Anima Metal Generate and chainable LoRA nodes.
+[Installation and workflow](docs/usage.md#comfyui) — standard KSampler, CLIPTextEncode, LoraLoaderModelOnly and VAEDecode, plus the standalone native generation node.
 
 ## Performance
 

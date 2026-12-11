@@ -7,8 +7,7 @@
 
 __pycache__/
 
-# Local artwork pending Stock approval
-/examples/garden.png
-/examples/fullbody-native.png
-/examples/astronomer.png
-/examples/botanical.png
+# Generated images stay local until explicit Stock approval.
+# Approved artwork belongs in the separately curated gallery.
+/examples/*.png
+/examples/*.jpg

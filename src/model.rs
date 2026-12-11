@@ -31,6 +31,7 @@ impl Weights<'_> {
         })
     }
 }
+#[derive(Clone)]
 pub(crate) enum Kv {
     Weights { k: Buffer, v: Buffer, nk: Buffer },
     Cached { k: Buffer, v: Buffer, stored: usize },
