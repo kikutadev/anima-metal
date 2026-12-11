@@ -227,8 +227,20 @@ impl Work {
         let Kv::Weights { k, v, nk } = &attn.kv else {
             bail!("already cached")
         };
-        let full_k = g.alloc(logical * D * 2);
-        let full_v = g.alloc(logical * D * 2);
+        let bytes = logical * D * 2;
+        let compact = stored < logical;
+        // When every row is retained, the projected buffers are already
+        // in the final head-major layout. Otherwise borrow scratch.
+        let full_k = if compact && self.k.length() >= bytes as u64 {
+            self.k.clone()
+        } else {
+            g.alloc(bytes)
+        };
+        let full_v = if compact && self.v.length() >= bytes as u64 {
+            self.v.clone()
+        } else {
+            g.alloc(bytes)
+        };
         let kshape = [logical as u32, H as u32, logical as u32];
         let c = g.q.new_command_buffer();
         g.linear(c, context, k, proj, logical, D, 1024, false);
@@ -251,6 +263,15 @@ impl Work {
             256,
             false,
         );
+        if !compact {
+            g.finish(c)?;
+            return Ok(NegativeKv {
+                k: full_k,
+                v: full_v,
+                stored,
+                logical,
+            });
+        }
         let ck = g.alloc(stored * D * 2);
         let cv = g.alloc(stored * D * 2);
         for (src, dst) in [(&full_k, &ck), (&full_v, &cv)] {

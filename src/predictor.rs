@@ -105,7 +105,21 @@ impl Geometry {
         })
     }
     fn matches(&self, r: &Request) -> bool {
-        self.h * 8 == r.height && self.w * 8 == r.width && self.work.s == r.tokens
+        self.h * 8 == r.height && self.w * 8 == r.width
+    }
+    fn set_tokens(&mut self, g: &Gpu, r: &Request) -> bool {
+        // Projection and K/V scratch must cover both image and text rows.
+        // The resident predictor always installs cached cross K/V before
+        // dispatch, so Work.ctx is not read by denoising.
+        let bytes = self.work.m.max(r.tokens) * D * 2;
+        let grow = self.work.proj.length() < bytes as u64;
+        if grow {
+            self.work.proj = g.alloc(bytes);
+            self.work.k = g.alloc(bytes);
+            self.work.v = g.alloc(bytes);
+        }
+        self.work.s = r.tokens;
+        grow
     }
 }
 // Preserve the unprojected cross-attention weights; cache at most two
@@ -161,6 +175,8 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
     let mut evaluations = 0u64;
     let mut hits = 0u64;
     let mut omitted = 0usize;
+    let mut geometry_builds = 0usize;
+    let mut geometry_growths = 0usize;
     while let Some(Frame {
         request: r,
         latent,
@@ -185,6 +201,9 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
             if !geometry.as_ref().is_some_and(|v| v.matches(&r)) {
                 geometry = None;
                 geometry = Some(Geometry::new(&g, &r, ctx)?);
+                geometry_builds += 1;
+            } else if geometry.as_mut().unwrap().set_tokens(&g, &r) {
+                geometry_growths += 1;
             }
             let geo = geometry.as_ref().unwrap();
             if model.is_none() {
@@ -298,7 +317,7 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
     }
     eprintln!(
         "{}",
-        json!({"evaluations":evaluations,"context_cache_hits":hits,"omitted_context_bytes":omitted,"memory":memory_report()})
+        json!({"evaluations":evaluations,"context_cache_hits":hits,"omitted_context_bytes":omitted,"geometry_builds":geometry_builds,"geometry_growths":geometry_growths,"memory":memory_report()})
     );
     Ok(())
 }
