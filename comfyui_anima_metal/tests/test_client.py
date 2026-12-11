@@ -14,6 +14,17 @@ client=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(client)
 
 class ClientTests(unittest.TestCase):
+    def test_file_signature_invalidation(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/"model.safetensors"
+            path.write_bytes(b"one")
+            before=client.file_signature(path)
+            replacement=path.with_suffix(".tmp")
+            replacement.write_bytes(b"two")
+            os.utime(replacement,ns=(before[2],before[2]))
+            replacement.replace(path)
+            self.assertNotEqual(before,client.file_signature(path))
+
     def test_binary_without_tokenizers(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)

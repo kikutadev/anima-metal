@@ -15,6 +15,11 @@ def binary():
         raise RuntimeError(f"Missing or non-executable Anima Metal binary: {path}")
     return path
 
+def file_signature(path):
+    path = Path(path).resolve(strict=True)
+    stat = path.stat()
+    return str(path), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
 def engine():
     paths = [Path(os.environ.get("ANIMA_METAL_QWEN_TOKENIZER", ROOT / "assets/qwen-tokenizer.json")),
              Path(os.environ.get("ANIMA_METAL_T5_TOKENIZER", ROOT / "assets/t5-tokenizer.json"))]

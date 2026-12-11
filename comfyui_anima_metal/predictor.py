@@ -19,6 +19,8 @@ class Predictor:
 
     @contextlib.contextmanager
     def session(self):
+        if self.child is not None:
+            raise RuntimeError("Anima predictor session already active")
         with tempfile.TemporaryFile() as log:
             self.child = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                           stderr=log, bufsize=0, env=child_env())
@@ -76,9 +78,19 @@ class Predictor:
                 view = view[n:]
 
     def evaluate(self, x, sigma, context):
+        if self.child is None:
+            raise RuntimeError("Anima predictor session is not active")
+        if x.ndim!=5 or tuple(x.shape[:3])!=(1,16,1) or not all(2<=d<=512 and d%2==0 for d in x.shape[-2:]):
+            raise ValueError("Invalid Anima predictor geometry")
+        if context.ndim!=3 or context.shape[0]!=1 or context.shape[2]!=1024 or not 1<=context.shape[1]<=4096:
+            raise ValueError("Invalid Anima predictor context")
+        if not np.isfinite(float(sigma)) or not 0<=float(sigma)<=1:
+            raise ValueError("Invalid Anima predictor sigma")
         _, _, _, h, w = x.shape
         ctx = context.detach().cpu().to(torch.bfloat16).contiguous().view(torch.int16).numpy().astype("<i2",copy=False)
         latent = x.detach().cpu().float().contiguous().numpy().astype("<f4",copy=False)
+        if not np.isfinite(latent).all() or np.any((ctx.view(np.uint16) & 0x7f80)==0x7f80):
+            raise ValueError("Nonfinite Anima predictor input")
         self.write(json.dumps(dict(width=w*8,height=h*8,tokens=context.shape[1],sigma=float(sigma)),allow_nan=False).encode()+b"\n")
         self.write(latent)
         self.write(ctx)

@@ -4,6 +4,9 @@ import comfy.model_management as model_management
 from comfy.utils import ProgressBar
 from . import client, native_model
 
+def _signature(kind, name):
+    return client.file_signature(folder_paths.get_full_path_or_raise(kind,name))
+
 class AnimaMetalModel:
     @classmethod
     def INPUT_TYPES(cls):
@@ -12,6 +15,9 @@ class AnimaMetalModel:
     RETURN_TYPES=("MODEL",)
     FUNCTION="load"
     CATEGORY="Anima Metal"
+    @classmethod
+    def IS_CHANGED(cls,dit,**kwargs):
+        return (_signature("diffusion_models",dit),client.file_signature(client.binary()))
     def load(self,dit,loras=()):
         return (native_model.load_model(folder_paths.get_full_path_or_raise("diffusion_models",dit),loras),)
 
@@ -23,6 +29,9 @@ class AnimaMetalTextEncode:
     RETURN_TYPES=("CONDITIONING",)
     FUNCTION="encode"
     CATEGORY="Anima Metal"
+    @classmethod
+    def IS_CHANGED(cls,qwen,**kwargs):
+        return (_signature("text_encoders",qwen),*(client.file_signature(p) for p in client.engine()))
     def encode(self,model,qwen,text):
         return (native_model.encode(model,folder_paths.get_full_path_or_raise("text_encoders",qwen),text),)
 
@@ -36,6 +45,9 @@ class AnimaMetalLoRA:
     RETURN_TYPES = ("ANIMA_METAL_LORAS",)
     FUNCTION = "append"
     CATEGORY = "Anima Metal"
+    @classmethod
+    def IS_CHANGED(cls,lora_name,**kwargs):
+        return _signature("loras",lora_name)
     def append(self, lora_name, strength, previous=()):
         return ((*previous, (folder_paths.get_full_path_or_raise("loras", lora_name), strength)),)
 
@@ -60,6 +72,10 @@ class AnimaMetalGenerate:
     RETURN_NAMES = ("image", "latent")
     FUNCTION = "generate"
     CATEGORY = "Anima Metal"
+    @classmethod
+    def IS_CHANGED(cls,dit,qwen,vae,**kwargs):
+        return (_signature("diffusion_models",dit),_signature("text_encoders",qwen),
+                _signature("vae",vae),*(client.file_signature(p) for p in client.engine()))
     def generate(self, dit, qwen, vae, positive, negative, width, height, steps, seed, cfg, sampler, batch_count, loras=()):
         dit, qwen, vae = (folder_paths.get_full_path_or_raise(k, v) for k,v in
                           [("diffusion_models", dit),("text_encoders", qwen),("vae", vae)])
