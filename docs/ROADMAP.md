@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current pass: native MODEL and Comfy sampler
+
+Expose the shared DiT prediction path via a bounded resident binary protocol, with reusable workspace and exact context KV cache. Provide a weightless Comfy MODEL, native CONDITIONING and ordinary KSampler/VAEDecode workflow; validate real adapter zero/active identity and stock flow comparison. Keep unsupported controls/patches explicit. Preserve standalone generation and private artwork.
+
 ## Current pass: unified generation lifecycle and real adapters
 
 Unify single/batch generation request validation, conditioning, phase reports and no-clobber output publication. Preserve existing CLI and per-seed results. Verify real ComfyUI graphs with actual DiT and LLM-adapter LoRAs, and compare original artwork with the same prompt/seed. Standard KSampler remains a separate acceptance gate.
