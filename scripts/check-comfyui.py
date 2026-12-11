@@ -131,7 +131,13 @@ def main():
                     pid=request("/prompt",{"prompt":graph})["prompt_id"]
                     while True:
                         if proc.poll() is not None: raise RuntimeError("ComfyUI exited; see log")
-                        result=request("/history/"+pid).get(pid)
+                        try:
+                            result=request("/history/"+pid).get(pid)
+                        except (TimeoutError,ConnectionError):
+                            # The server may still be decoding on CPU; a GET
+                            # deadline is not a failed generation. Do not resubmit.
+                            time.sleep(1)
+                            continue
                         if result:
                             (out/(name+".json")).write_text(json.dumps(result,indent=2))
                             if not result["status"]["completed"] or result["status"]["status_str"]!="success":
@@ -161,7 +167,7 @@ def main():
                         time.sleep(1)
                 if draft:
                     render("base",1)
-                    render("boost",1,args.art_strength)
+                    render("boost",1,args.art_strength,standard_lora=args.standard_lora)
                     print("PASS: art comparison",flush=True)
                     return
                 base=render("base",1,stock_vae=args.stock_vae)

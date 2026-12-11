@@ -3,6 +3,7 @@ from pathlib import Path
 from threading import Lock
 import tempfile
 import json
+import logging
 
 import numpy as np
 import torch
@@ -27,6 +28,8 @@ class NativeDiffusion(torch.nn.Module):
 
 class NativeAnima(model_base.Anima):
     def extra_conds(self, **kwargs):
+        if getattr(self,"native_clip_cache",None) is None:
+            raise RuntimeError("Anima conditioning requires an active sampling session")
         if kwargs.get("t5xxl_ids") is not None:
             if kwargs.get("anima_native_source") is not None:
                 raise ValueError("Ambiguous native and raw CLIP conditioning")
@@ -95,6 +98,9 @@ def load_model(path, loras):
     model=NativeAnima(config,device=torch.device("cpu"))
     model.diffusion_model=NativeDiffusion()
     model.native_source=(path,loras)
+    model.native_active_source=None
+    model.native_active_signature=None
+    model.native_clip_cache=None
     model.anima_native_weight_shapes=shapes
     model.anima_native_aliases=adapters.native_aliases(shapes)
     adapters.install_keys()
@@ -122,6 +128,8 @@ def load_model(path, loras):
             active=None
             model.native_active_source=None
             model.native_active_signature=None
+            if model.native_clip_cache is not None:
+                logging.info("Anima stock CLIP adaptation cache hits: %d",model.native_clip_cache.hits)
             model.native_clip_cache=None
             lock.release()
 
