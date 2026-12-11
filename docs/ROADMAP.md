@@ -2,7 +2,7 @@
 
 ## Current pass: native VAE socket and bounded decode batches
 
-Use the native Anima decoder behind ordinary ComfyUI VAEDecode, accepting the unnormalized single-frame Wan21 latent directly and returning unclipped-to-8-bit IMAGE floats (clamped to [0,1]). Keep standalone normalized-latent PNG behavior unchanged. Share layer preparation across bounded groups of independent images, test exact per-image equivalence, validate inputs before GPU work, and supply an editor/API workflow.
+Use the native Anima decoder behind ordinary ComfyUI VAEDecode, accepting the unnormalized single-frame Wan21 latent directly and returning unclipped-to-8-bit IMAGE floats (clamped to [0,1]). Keep standalone normalized-latent PNG behavior unchanged. Share layer preparation across bounded groups of independent images, test exact per-image equivalence, validate inputs before GPU work, and supply an editor/API workflow. Implemented native decode-batch, shared stage preparation, direct RGB F32 transport, socket/workflow and preflight. CPU standard VAEDecode bridge, seven client tests and Rust unit tests passed. Real VAE batch/single/previous PNG parity and six standard sampler graphs were submitted but remain unverified while GPU resources are occupied.
 
 ## Current pass: geometry-scoped predictor and exact KV storage
 

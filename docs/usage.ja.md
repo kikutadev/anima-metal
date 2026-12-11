@@ -72,4 +72,4 @@ cargo test --release --locked
 
 ## ComfyUI（実験的）
 
-[導入手順とワークフロー](usage.md#comfyui)。独自生成ノードと連結可能なLoRAノードを提供します。標準IMAGEとWan21形式LATENT（16チャンネル、時間軸1）の両方を出力し、標準VAEDecodeに接続できます。Anima Metal Model を標準KSamplerに接続できます。CLIPLoader/CLIPTextEncode、LoraLoaderModelOnly、VAEDecodeも実生成で検証しました。標準CLIPを使用する場合、追加のtokenizerファイルは不要です。対応サンプラーは検証済みのEulerとER-SDE、スケジューラはsimpleです。AnimaのLLMアダプター内の線形重みも適用対象に追加しました。別体のQwen重みは対象外です。
+[導入手順とワークフロー](usage.md#comfyui)。独自生成ノードと連結可能なLoRAノードを提供します。標準IMAGEとWan21形式LATENT（16チャンネル、時間軸1）の両方を出力し、標準VAEDecodeに接続できます。Anima Metal Model を標準KSamplerに接続できます。CLIPLoader/CLIPTextEncode、LoraLoaderModelOnly、VAEDecodeも実生成で検証しました。標準CLIPを使用する場合、追加のtokenizerファイルは不要です。実験的な [Anima Metal VAE Loader](../comfyui_anima_metal/workflows/ksampler-native-vae.json) は標準VAEDecodeに接続し、PNGを経由せずネイティブMetalからRGB float32を返します。デコード専用で、CPU入出力検証済み、実モデル比較は未確認です。対応サンプラーは検証済みのEulerとER-SDE、スケジューラはsimpleです。AnimaのLLMアダプター内の線形重みも適用対象に追加しました。別体のQwen重みは対象外です。

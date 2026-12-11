@@ -85,3 +85,43 @@ class AnimaMetalGenerate:
         bar = ProgressBar(steps*batch_count)
         return client.generate(qwen,dit,vae,positive,negative,width,height,steps,seed,cfg,sampler,batch_count,loras,
                                 model_management.throw_exception_if_processing_interrupted,bar.update_absolute)
+
+class NativeDecodeVAE:
+    def __init__(self,path):
+        self.path=str(path)
+        self.signature=(client.file_signature(path),client.file_signature(client.binary()))
+
+    def decode(self,samples):
+        if self.signature!=(client.file_signature(self.path),client.file_signature(client.binary())):
+            raise ValueError("Anima VAE files changed; reload VAE")
+        model_management.unload_all_models()
+        model_management.soft_empty_cache()
+        bar=ProgressBar(samples.shape[0])
+        return client.decode_batch(self.path,samples,model_management.throw_exception_if_processing_interrupted,
+                                   bar.update_absolute)
+
+    def encode(self,*args,**kwargs):
+        raise ValueError("Anima Metal VAE is decode-only")
+
+    def decode_tiled(self,*args,**kwargs):
+        raise ValueError("Use ordinary VAEDecode with Anima Metal VAE")
+
+    def temporal_compression_decode(self):
+        return 4
+
+    def spacial_compression_decode(self):
+        return 8
+
+
+class AnimaMetalVAELoader:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required":{"vae_name":(folder_paths.get_filename_list("vae"),)}}
+    RETURN_TYPES=("VAE",)
+    FUNCTION="load"
+    CATEGORY="Anima Metal"
+    @classmethod
+    def IS_CHANGED(cls,vae_name,**kwargs):
+        return (_signature("vae",vae_name),client.file_signature(client.binary()))
+    def load(self,vae_name):
+        return (NativeDecodeVAE(folder_paths.get_full_path_or_raise("vae",vae_name)),)

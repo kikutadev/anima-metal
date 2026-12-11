@@ -15,15 +15,36 @@ struct Decoder<'a> {
     st: SafeTensors<'a>,
     peak: u64,
     trace: Vec<Value>,
+    // Only populated during a multi-image stage; cleared at its boundary.
+    stage_weights: std::cell::RefCell<Option<HashMap<String, Buffer>>>,
+    stage_convs:
+        std::cell::RefCell<Option<HashMap<(String, usize), (usize, usize, Buffer, Buffer)>>>,
+    weight_loads: std::cell::Cell<usize>,
+    weight_hits: std::cell::Cell<usize>,
 }
 impl<'a> Decoder<'a> {
     fn weight(&self, key: &str, n: usize) -> Result<Buffer> {
+        if let Some(b) = self
+            .stage_weights
+            .borrow()
+            .as_ref()
+            .and_then(|m| m.get(key))
+        {
+            ensure!(b.length() == (n * 2) as u64, "invalid cached {key}");
+            self.weight_hits.set(self.weight_hits.get() + 1);
+            return Ok(b.clone());
+        }
         let t = self.st.tensor(key).with_context(|| key.to_owned())?;
         ensure!(
             t.dtype() == Dtype::BF16 && t.data().len() == n * 2,
             "invalid {key}"
         );
-        Ok(self.g.fp16_from_bf16(t.data()))
+        let b = self.g.fp16_from_bf16(t.data());
+        self.weight_loads.set(self.weight_loads.get() + 1);
+        if let Some(m) = self.stage_weights.borrow_mut().as_mut() {
+            m.insert(key.to_owned(), b.clone());
+        }
+        Ok(b)
     }
     fn observe(&mut self) {
         self.peak = self.peak.max(self.g.d.current_allocated_size());
@@ -45,6 +66,16 @@ impl<'a> Decoder<'a> {
         }
     }
     fn conv_weights(&self, channels: usize, key: &str) -> Result<(usize, usize, Buffer, Buffer)> {
+        let identity = (key.to_owned(), channels);
+        if let Some(v) = self
+            .stage_convs
+            .borrow()
+            .as_ref()
+            .and_then(|m| m.get(&identity))
+        {
+            self.weight_hits.set(self.weight_hits.get() + 1);
+            return Ok(v.clone());
+        }
         let t = self
             .st
             .tensor(&format!("{key}.weight"))
@@ -82,7 +113,12 @@ impl<'a> Decoder<'a> {
             }
         }
         let b = self.weight(&format!("{key}.bias"), co)?;
-        Ok((co, k, w, b))
+        self.weight_loads.set(self.weight_loads.get() + 1);
+        let prepared = (co, k, w, b);
+        if let Some(m) = self.stage_convs.borrow_mut().as_mut() {
+            m.insert(identity, prepared.clone());
+        }
+        Ok(prepared)
     }
     fn norm_conv_striped(
         &mut self,
@@ -457,22 +493,68 @@ impl<'a> Decoder<'a> {
         self.add(&y, &x)?;
         Ok(y)
     }
-    fn stage(&mut self, name: &str, f: impl FnOnce(&mut Self) -> Result<Image>) -> Result<Image> {
+    fn stage(
+        &mut self,
+        name: &str,
+        images: Vec<Image>,
+        mut f: impl FnMut(&mut Self, Image) -> Result<Image>,
+    ) -> Result<Vec<Image>> {
         let t = Instant::now();
-        let out = objc::rc::autoreleasepool(|| f(self))?;
-        let row = json!({"stage":name,"seconds":t.elapsed().as_secs_f64(),"h":out.h,"w":out.w,"channels":out.c,"observed_peak_bytes":self.peak});
-        eprintln!("{}", row);
+        if images.len() > 1 {
+            *self.stage_weights.borrow_mut() = Some(HashMap::new());
+            *self.stage_convs.borrow_mut() = Some(HashMap::new());
+        }
+        let out = images
+            .into_iter()
+            .map(|x| objc::rc::autoreleasepool(|| f(self, x)))
+            .collect::<Result<Vec<_>>>();
+        self.stage_weights.borrow_mut().take();
+        self.stage_convs.borrow_mut().take();
+        let out = out?;
+        let x = &out[0];
+        let row = json!({"stage":name,"seconds":t.elapsed().as_secs_f64(),"h":x.h,"w":x.w,"channels":x.c,"images":out.len(),"observed_peak_bytes":self.peak});
+        eprintln!("{row}");
         self.trace.push(row);
         Ok(out)
     }
+
+    fn decode_images(&mut self, mut images: Vec<Image>) -> Result<Vec<Image>> {
+        images = self.stage("post_quant", images, |d, x| d.conv(&x, "conv2", 1))?;
+        images = self.stage("input", images, |d, x| d.conv(&x, "decoder.conv1", 1))?;
+        images = self.stage("middle.0", images, |d, x| d.residual(x, "decoder.middle.0"))?;
+        images = self.stage("middle.1", images, |d, x| d.attn(x))?;
+        images = self.stage("middle.2", images, |d, x| d.residual(x, "decoder.middle.2"))?;
+        for i in 0..15 {
+            let name = format!("decoder.upsamples.{i}");
+            images = if [3, 7, 11].contains(&i) {
+                self.stage(&name, images, |d, x| {
+                    d.conv(&x, &format!("{name}.resample.1"), 2)
+                })?
+            } else {
+                self.stage(&name, images, |d, x| d.residual(x, &name))?
+            };
+        }
+        images = self.stage("head.norm", images, |d, x| {
+            d.norm_inner(&x, "decoder.head.0.gamma", true, true)
+        })?;
+        self.stage("head.conv", images, |d, x| d.conv(&x, "decoder.head.2", 1))
+    }
+
+    fn new(g: &'a Gpu, st: SafeTensors<'a>) -> Self {
+        Self {
+            g,
+            st,
+            peak: 0,
+            trace: Vec::new(),
+            stage_weights: Default::default(),
+            stage_convs: Default::default(),
+            weight_loads: Default::default(),
+            weight_hits: Default::default(),
+        }
+    }
 }
-pub fn decode(args: &[String]) -> Result<()> {
-    ensure!(
-        args.len() == 5,
-        "usage: anima-metal decode VAE_CHECKPOINT LATENT_F32 WIDTH HEIGHT OUTPUT_PNG"
-    );
-    let width: usize = args[2].parse()?;
-    let height: usize = args[3].parse()?;
+
+fn decode_geometry(width: usize, height: usize) -> Result<(usize, usize)> {
     ensure!(
         width > 0
             && height > 0
@@ -481,13 +563,11 @@ pub fn decode(args: &[String]) -> Result<()> {
             && super::valid_image_extent(width, height),
         "invalid image size"
     );
-    let (h, w) = (height / 8, width / 8);
-    let f = fs::read(&args[1])?;
-    ensure!(f.len() == h * w * 16 * 4, "latent size");
-    let raw: Vec<f32> = f
-        .chunks_exact(4)
-        .map(|x| f32::from_le_bytes(x.try_into().unwrap()))
-        .collect();
+    Ok((height / 8, width / 8))
+}
+
+fn latent_words(raw: &[u8], h: usize, w: usize, normalized: bool) -> Result<Vec<u16>> {
+    ensure!(raw.len() == h * w * 16 * 4, "latent size");
     let means = [
         -0.7571, -0.7089, -0.9113, 0.1075, -0.1745, 0.9653, -0.1517, 1.5508, 0.4134, -0.0715,
         0.5517, -0.3632, -0.1922, -0.9497, 0.2503, -0.2921,
@@ -496,25 +576,57 @@ pub fn decode(args: &[String]) -> Result<()> {
         2.8184, 1.4541, 2.3275, 2.6558, 1.2196, 1.7708, 2.6052, 2.0743, 3.2687, 2.1526, 2.8652,
         1.5579, 1.6382, 1.1253, 2.8251, 1.916,
     ];
-    let mut input = Vec::with_capacity(raw.len());
+    let mut input = Vec::with_capacity(h * w * 16);
     for i in 0..h * w {
         for c in 0..16 {
-            input.push(
-                f16::from_f32(bf16::from_f32(raw[c * h * w + i]).to_f32() * stds[c] + means[c])
-                    .to_bits(),
-            );
+            let ix = (c * h * w + i) * 4;
+            let v = f32::from_le_bytes(raw[ix..ix + 4].try_into().unwrap());
+            ensure!(v.is_finite(), "nonfinite latent");
+            let x = if normalized {
+                bf16::from_f32(v).to_f32() * stds[c] + means[c]
+            } else {
+                v
+            };
+            let word = f16::from_f32(x);
+            ensure!(word.is_finite(), "latent outside FP16 range");
+            input.push(word.to_bits());
         }
     }
+    Ok(input)
+}
+
+fn rgb_values(
+    x: &Image,
+    width: usize,
+    height: usize,
+) -> Result<impl Iterator<Item = Result<f32>> + '_> {
+    ensure!(x.h == height && x.w == width && x.c == 3, "output shape");
+    let words = unsafe { std::slice::from_raw_parts(x.b.contents().cast::<u16>(), x.count()) };
+    Ok(words.iter().map(|&v| {
+        let z = f16::from_bits(v).to_f32();
+        ensure!(z.is_finite(), "nonfinite VAE output");
+        Ok((z / 2. + 0.5).clamp(0., 1.))
+    }))
+}
+pub fn decode(args: &[String]) -> Result<()> {
+    ensure!(
+        args.len() == 5,
+        "usage: anima-metal decode VAE_CHECKPOINT LATENT_F32 WIDTH HEIGHT OUTPUT_PNG"
+    );
+    let width: usize = args[2].parse()?;
+    let height: usize = args[3].parse()?;
+    let (h, w) = decode_geometry(width, height)?;
+    let file = fs::File::open(&args[1])?;
+    ensure!(
+        file.metadata()?.len() == (h * w * 16 * 4) as u64,
+        "latent size"
+    );
+    let input = latent_words(&fs::read(&args[1])?, h, w, true)?;
     let t = Instant::now();
     let g = Gpu::new_for("vae")?;
     let map = unsafe { Mmap::map(&fs::File::open(&args[0])?)? };
-    let mut d = Decoder {
-        g: &g,
-        st: SafeTensors::deserialize(&map)?,
-        peak: 0,
-        trace: Vec::new(),
-    };
-    let mut x = Image {
+    let mut d = Decoder::new(&g, SafeTensors::deserialize(&map)?);
+    let x = Image {
         b: g.data(bytes(&input)),
         h,
         w,
@@ -522,31 +634,10 @@ pub fn decode(args: &[String]) -> Result<()> {
     };
     let setup = t.elapsed().as_secs_f64();
     let start = Instant::now();
-    x = d.stage("post_quant", |d| d.conv(&x, "conv2", 1))?;
-    x = d.stage("input", |d| d.conv(&x, "decoder.conv1", 1))?;
-    x = d.stage("middle.0", |d| d.residual(x, "decoder.middle.0"))?;
-    x = d.stage("middle.1", |d| d.attn(x))?;
-    x = d.stage("middle.2", |d| d.residual(x, "decoder.middle.2"))?;
-    for i in 0..15 {
-        let name = format!("decoder.upsamples.{i}");
-        if [3, 7, 11].contains(&i) {
-            x = d.stage(&name, |d| d.conv(&x, &format!("{name}.resample.1"), 2))?
-        } else {
-            x = d.stage(&name, |d| d.residual(x, &name))?
-        }
-    }
-    x = d.stage("head.norm", |d| {
-        d.norm_inner(&x, "decoder.head.0.gamma", true, true)
-    })?;
-    x = d.stage("head.conv", |d| d.conv(&x, "decoder.head.2", 1))?;
-    ensure!(x.h == height && x.w == width && x.c == 3, "output shape");
-    let words = unsafe { std::slice::from_raw_parts(x.b.contents().cast::<u16>(), x.count()) };
-    let mut rgb = Vec::with_capacity(words.len());
-    for &v in words {
-        let z = f16::from_bits(v).to_f32();
-        ensure!(z.is_finite(), "nonfinite VAE output");
-        rgb.push(((z / 2. + 0.5).clamp(0., 1.) * 255.).round() as u8);
-    }
+    let x = d.decode_images(vec![x])?.pop().unwrap();
+    let rgb: Vec<u8> = rgb_values(&x, width, height)?
+        .map(|z| Ok((z? * 255.).round() as u8))
+        .collect::<Result<_>>()?;
     let f = fs::File::create(&args[4])?;
     let mut encoder = png::Encoder::new(f, width as u32, height as u32);
     encoder.set_color(png::ColorType::Rgb);
@@ -561,10 +652,99 @@ pub fn decode(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+/// Decode unnormalized Wan21 latents directly to little-endian RGB F32.
+/// All inputs are validated before Metal allocation or output publication.
+pub(crate) fn decode_batch(args: &[String]) -> Result<()> {
+    use std::io::Write;
+    ensure!(
+        args.len() == 6,
+        "usage: decode-batch VAE LATENTS_F32 WIDTH HEIGHT COUNT RGB_F32"
+    );
+    let (width, height, count): (usize, usize, usize) =
+        (args[2].parse()?, args[3].parse()?, args[4].parse()?);
+    let (h, w) = decode_geometry(width, height)?;
+    ensure!(
+        (1..=32).contains(&count) && width * height * count <= 16 * 1024 * 1024,
+        "decode batch exceeds 16 Mi pixels or 32 images"
+    );
+    let out = Path::new(&args[5]);
+    ensure!(!out.exists(), "output already exists");
+    let f = fs::File::open(&args[1])?;
+    let stride = h * w * 16 * 4;
+    ensure!(
+        f.metadata()?.len() == (stride * count) as u64,
+        "latent size"
+    );
+    let raw = fs::read(&args[1])?;
+    let inputs = raw
+        .chunks_exact(stride)
+        .map(|x| latent_words(x, h, w, false))
+        .collect::<Result<Vec<_>>>()?;
+    ensure!(inputs.len() == count, "latent count");
+    drop(raw);
+    let parent = out
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
+    let g = Gpu::new_for("vae")?;
+    let map = unsafe { Mmap::map(&fs::File::open(&args[0])?)? };
+    let mut d = Decoder::new(&g, SafeTensors::deserialize(&map)?);
+    let group = (1024 * 1024 / (width * height)).max(1);
+    let start = Instant::now();
+    let mut done = 0;
+    for chunk in inputs.chunks(group) {
+        let images = chunk
+            .iter()
+            .map(|v| Image {
+                b: g.data(bytes(v)),
+                h,
+                w,
+                c: 16,
+            })
+            .collect();
+        let decoded = d.decode_images(images)?;
+        for image in decoded {
+            let rgb: Vec<f32> = rgb_values(&image, width, height)?.collect::<Result<_>>()?;
+            tmp.write_all(bytes(&rgb))?;
+            done += 1;
+            eprintln!("decoded {done}/{count}");
+        }
+    }
+    tmp.persist_noclobber(out)?;
+    println!(
+        "{}",
+        json!({"images":count,"group_limit":group,"seconds":start.elapsed().as_secs_f64(),"weight_loads":d.weight_loads.get(),"weight_cache_hits":d.weight_hits.get(),"observed_metal_peak_bytes":d.peak,"memory":crate::memory_report()})
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn raw_vae_input_layout_and_finite_preflight() -> Result<()> {
+        let (h, w) = (2, 4);
+        let raw: Vec<f32> = (0..h * w * 16).map(|i| i as f32 / 16.).collect();
+        let words = latent_words(bytes(&raw), h, w, false)?;
+        for i in 0..h * w {
+            for c in 0..16 {
+                assert_eq!(
+                    f16::from_bits(words[i * 16 + c]).to_f32(),
+                    raw[c * h * w + i]
+                );
+            }
+        }
+        let mut bad = raw.clone();
+        for v in [f32::NAN, f32::INFINITY, 1e10] {
+            bad[0] = v;
+            assert!(latent_words(bytes(&bad), h, w, false).is_err());
+        }
+        assert!(latent_words(&bytes(&raw)[..4], h, w, false).is_err());
+        assert!(decode_geometry(4097, 16).is_err());
+        Ok(())
+    }
     #[test]
     fn striped_norm_conv_matches_full_with_halos() -> Result<()> {
         let g = Gpu::new_for("vae")?;

@@ -72,6 +72,14 @@ def run(cmd, log, interrupted, progress, total):
                 lines = pending.split(b"\n")
                 pending = lines.pop()
                 for line in lines:
+                    if line.startswith(b"decoded "):
+                        try:
+                            done,expected=map(int,line[8:].split(b"/"))
+                            if expected==total and 1<=done<=total:
+                                progress(done,total)
+                        except ValueError:
+                            pass
+                        continue
                     try:
                         row = json.loads(line)
                     except (ValueError, UnicodeError):
@@ -148,3 +156,30 @@ def read_native_latent(path, width, height):
     if raw.size != expected or not np.isfinite(raw).all():
         raise RuntimeError("Invalid Anima latent values")
     return raw.reshape(16, 1, height // 8, width // 8)
+
+def decode_batch(vae,samples,interrupted,progress):
+    """Consume Comfy's unnormalized Wan21 latent; no PNG round-trip."""
+    import numpy as np
+    import torch
+    if not isinstance(samples,torch.Tensor) or samples.ndim!=5 or tuple(samples.shape[1:3])!=(16,1):
+        raise ValueError("Expected single-frame Wan21 [batch,16,1,h,w] latent")
+    count,_,_,h,w=samples.shape
+    validate(w*8,h*8,1,0,1.0,"euler",count,[])
+    if count*h*w*64>16*1024*1024:
+        raise ValueError("Decode batch exceeds 16 Mi pixels")
+    if not samples.is_floating_point():
+        raise ValueError("Expected floating point latent")
+    raw=samples.detach().cpu().float().contiguous().numpy().astype("<f4",copy=False)
+    if not np.isfinite(raw).all() or np.abs(raw).max()>65504:
+        raise ValueError("Nonfinite or out-of-range VAE latent")
+    with tempfile.TemporaryDirectory(prefix="anima-metal-vae-") as d:
+        root=Path(d);source=root/"latent.f32";output=root/"rgb.f32"
+        raw.tofile(source)
+        run([str(binary()),"decode-batch",str(vae),str(source),str(w*8),str(h*8),str(count),str(output),"--vae-reuse"],
+            root/"decode.log",interrupted,progress,count)
+        if output.stat().st_size!=count*h*w*64*3*4:
+            raise RuntimeError("Invalid native VAE output size")
+        result=np.fromfile(output,dtype="<f4").reshape(count,h*8,w*8,3)
+        if not np.isfinite(result).all() or result.min()<0 or result.max()>1:
+            raise RuntimeError("Invalid native VAE RGB values")
+        return torch.from_numpy(result)

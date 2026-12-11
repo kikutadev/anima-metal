@@ -8,6 +8,7 @@ USAGE
   anima-metal plan WIDTH HEIGHT STEPS [DiT OPTIONS]\n  anima-metal inspect-latent INPUT.f32 WIDTH HEIGHT\n  anima-metal encode QWEN DIT QWEN_TOKENIZER T5_TOKENIZER PROMPT_FILE OUTPUT.bf16 [--lora=FILE --lora-scale=N]
   anima-metal denoise DIT CONTEXT WIDTH HEIGHT STEPS SEED OUTPUT.f32 [NOISE.f32] [OPTIONS]
   anima-metal decode VAE LATENT WIDTH HEIGHT OUTPUT.png
+  anima-metal decode-batch VAE LATENTS_F32 WIDTH HEIGHT COUNT RGB_F32
   anima-metal predict-server DIT [--lora=FILE --lora-scale=N]
   anima-metal adapt-context DIT SOURCE_F32 TOKENS_JSON OUTPUT_CONTEXT [--lora=FILE --lora-scale=N]
   anima-metal sparse-exec-bench
@@ -128,7 +129,7 @@ pub(crate) fn run() -> Result<()> {
     }
     if matches!(
         args.get(1).map(String::as_str),
-        Some("generate" | "generate-batch" | "decode")
+        Some("generate" | "generate-batch" | "decode" | "decode-batch")
     ) {
         if let Some(i) = args.iter().position(|x| x.starts_with("--vae-queries=")) {
             let flag = args.remove(i);
@@ -547,6 +548,9 @@ pub(crate) fn run() -> Result<()> {
     }
     if args.get(1).map(String::as_str) == Some("patch-rgb") {
         return region::patch_rgb(&args[2..]);
+    }
+    if args.get(1).map(String::as_str) == Some("decode-batch") {
+        return vae::decode_batch(&args[2..]);
     }
     if args.get(1).map(String::as_str) == Some("decode") {
         return vae::decode(&args[2..]);

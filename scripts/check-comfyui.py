@@ -30,6 +30,7 @@ def main():
     p.add_argument("--stock-reference",action="store_true")
     p.add_argument("--sampler",default="euler")
     p.add_argument("--ksampler",action="store_true",help="Test the standard sampler MODEL path")
+    p.add_argument("--native-vae",action="store_true",help="Use native Metal VAE Loader behind standard VAEDecode")
     p.add_argument("--stock-vae",action="store_true",help="Decode the native LATENT output with ordinary Comfy VAE nodes")
     p.add_argument("--registration-only",action="store_true")
     p.add_argument("--output",type=Path,required=True)
@@ -86,6 +87,7 @@ def main():
                         graph["5"]["inputs"].update(width=args.width,height=args.height,batch_size=count)
                         graph["6"]["inputs"].update(steps=args.steps,sampler_name=args.sampler)
                         graph["7"]["inputs"]["vae_name"]=args.vae.name
+                        if args.native_vae:graph["7"]["class_type"]="AnimaMetalVAELoader"
                         if draft:
                             graph["3"]["inputs"]["text"]=draft["payload"]["positive"]
                             graph["4"]["inputs"]["text"]=draft["payload"]["negative"]
