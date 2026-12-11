@@ -32,6 +32,23 @@ class ClientTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 client.validate(w,h,steps,seed,cfg,sampler,count,[])
 
+    def test_latent_layout(self):
+        import numpy as np
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"latent.f32"
+            raw=np.arange(16*2*4,dtype="<f4")
+            raw.tofile(p)
+            out=client.read_native_latent(p,32,16)
+            self.assertEqual(out.shape,(16,1,2,4))
+            self.assertEqual(out[1,0,0,0],8)
+            p.write_bytes(b"short")
+            with self.assertRaisesRegex(RuntimeError,"byte length"):
+                client.read_native_latent(p,32,16)
+            raw[0]=np.nan
+            raw.tofile(p)
+            with self.assertRaisesRegex(RuntimeError,"values"):
+                client.read_native_latent(p,32,16)
+
     def test_failure_and_progress(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"log"

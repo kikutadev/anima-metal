@@ -45,9 +45,9 @@ export ANIMA_METAL_QWEN_TOKENIZER=/path/to/qwen-tokenizer.json
 export ANIMA_METAL_T5_TOKENIZER=/path/to/t5-tokenizer.json
 ```
 
-Start ComfyUI with those environment variables. Place the model files in its normal `models/diffusion_models`, `models/text_encoders`, `models/vae` and `models/loras` folders. The optional `ANIMA_METAL_BIN` overrides the release executable path. Import [generate.json](../comfyui_anima_metal/workflows/generate.json), select your models, and connect one or more Anima Metal LoRA nodes to the generator. Base/Aesthetic use normal CFG (e.g. 4.5); distilled Turbo typically uses CFG 1. Output is a standard IMAGE batch, with consecutive seeds. The native node owns sampling; standard MODEL/KSampler integration is not yet available.
+Start ComfyUI with those environment variables. Place the model files in its normal `models/diffusion_models`, `models/text_encoders`, `models/vae` and `models/loras` folders. The optional `ANIMA_METAL_BIN` overrides the release executable path. Import [generate.json](../comfyui_anima_metal/workflows/generate.json), select your models, and connect one or more Anima Metal LoRA nodes to the generator. Base/Aesthetic use normal CFG (e.g. 4.5); distilled Turbo typically uses CFG 1. Outputs are a standard IMAGE batch and a ComfyUI Wan21 LATENT batch (16 channels, one temporal frame), with consecutive seeds. Connect the second output to standard VAEDecode with Qwen Image VAE. The native node owns sampling; standard MODEL/KSampler integration is not yet available.
 
-Node registration and model discovery were verified on a real ComfyUI server. Full API rendering regression is still pending. CPU-side client tests: `python3 -m unittest discover -s comfyui_anima_metal/tests`. The real-server regression script is `scripts/check-comfyui.py`.
+Actual ComfyUI API graphs pass single/batch rendering and zero/active strength for simultaneous Turbo LoRA v0.2 and Highres/Aesthetic Boost. The LATENT output also decodes with standard VAELoader/VAEDecode. At 256×256, 2 steps, stock CPU VAE and native Metal VAE had RGB MAE 0.944/255 (not identical). CPU-side client tests: `python3 -m unittest discover -s comfyui_anima_metal/tests`. The real-server regression script is `scripts/check-comfyui.py`.
 
 ## Generate several variations
 

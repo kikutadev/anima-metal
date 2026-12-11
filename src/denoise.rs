@@ -43,7 +43,7 @@ impl<'a> DenoiseRequest<'a> {
         })
     }
 }
-fn read_external_noise(path: &Path, n: usize) -> Result<Vec<u8>> {
+pub(crate) fn read_external_noise(path: &Path, n: usize) -> Result<Vec<u8>> {
     let file = fs::File::open(path)?;
     ensure!(
         file.metadata()?.len() == (n * 4) as u64,
@@ -98,24 +98,13 @@ mod input_tests {
     }
 }
 
-pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
-    let DenoiseRequest {
-        checkpoint,
-        context,
-        width,
-        height,
-        steps,
-        seeds,
-        output,
-        noise_path,
-    } = DenoiseRequest::parse(args, batch)?;
-    let env = Environment::capture();
-    let options = DenoiseOptions::parse(&env, width, height, steps, batch, noise_path.is_some())?;
-    let backend = BackendOptions::parse(&env)?;
-    options.validate_backend(&backend, width, height)?;
-    let guidance = backend.guidance;
-    if guidance > 1. {
-        ensure!(backend.negative_context, "CFG>1 requires negative context");
+pub(crate) fn validate_guidance(
+    options: &DenoiseOptions,
+    backend: &BackendOptions,
+    has_negative: bool,
+) -> Result<()> {
+    if backend.guidance > 1. {
+        ensure!(has_negative, "CFG>1 requires negative context");
         ensure!(
             options.cache_enabled
                 && options.bits == 16
@@ -133,6 +122,26 @@ pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
             "standard CFG requires fixed-grid dense exact inference with KV cache"
         );
     }
+    Ok(())
+}
+
+pub(crate) fn denoise(args: &[String], batch: bool) -> Result<()> {
+    let DenoiseRequest {
+        checkpoint,
+        context,
+        width,
+        height,
+        steps,
+        seeds,
+        output,
+        noise_path,
+    } = DenoiseRequest::parse(args, batch)?;
+    let env = Environment::capture();
+    let options = DenoiseOptions::parse(&env, width, height, steps, batch, noise_path.is_some())?;
+    let backend = BackendOptions::parse(&env)?;
+    options.validate_backend(&backend, width, height)?;
+    let guidance = backend.guidance;
+    validate_guidance(&options, &backend, backend.negative_context)?;
     let DenoiseOptions {
         resolution,
         refine,

@@ -33,7 +33,8 @@ class AnimaMetalGenerate:
             "sampler": (["er_sde", "euler"],),
             "batch_count": ("INT", {"default": 1, "min": 1, "max": 32})},
             "optional": {"loras": ("ANIMA_METAL_LORAS",)}}
-    RETURN_TYPES = ("IMAGE",)
+    RETURN_TYPES = ("IMAGE", "LATENT")
+    RETURN_NAMES = ("image", "latent")
     FUNCTION = "generate"
     CATEGORY = "Anima Metal"
     def generate(self, dit, qwen, vae, positive, negative, width, height, steps, seed, cfg, sampler, batch_count, loras=()):
@@ -43,5 +44,5 @@ class AnimaMetalGenerate:
         model_management.unload_all_models()
         model_management.soft_empty_cache()
         bar = ProgressBar(steps*batch_count)
-        return (client.generate(qwen,dit,vae,positive,negative,width,height,steps,seed,cfg,sampler,batch_count,loras,
-                                model_management.throw_exception_if_processing_interrupted,bar.update_absolute),)
+        return client.generate(qwen,dit,vae,positive,negative,width,height,steps,seed,cfg,sampler,batch_count,loras,
+                                model_management.throw_exception_if_processing_interrupted,bar.update_absolute)

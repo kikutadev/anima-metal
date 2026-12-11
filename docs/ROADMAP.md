@@ -4,6 +4,11 @@
 
 Unify single/batch generation request validation, conditioning, phase reports and no-clobber output publication. Preserve existing CLI and per-seed results. Verify real ComfyUI graphs with actual DiT and LLM-adapter LoRAs, and compare original artwork with the same prompt/seed. Standard KSampler remains a separate acceptance gate.
 
+- Completed: typed generation request, shared single/batch stage lifecycle and reporting, frozen prompt inputs, preflight negative prompt/CFG/noise validation, child-only negative context, no-clobber output and report publication. 48 Rust and 5 Python tests pass.
+- Actual ComfyUI Base v1.0, 256×256, ER-SDE 2 steps, CFG 4.5, seed 42: Turbo LoRA v0.2 + Highres/Aesthetic Boost (both 0 or 0.8), four graphs passed before and after refactor. All five RGB outputs unchanged across revisions; base/first batch/zero hash prefix a5f454e79b9166f9, active a5f2a44a6640d6d66, second seed 0c45b782980e849a. Standard Wan21 LATENT output decodes via ordinary VAELoader/VAEDecode with CPU VAE MAE 0.944/255.
+- Full 768×1024, 30-step base/style adapter comparison completed locally; no quality improvement for that composition. No new artwork published. No speed claim.
+- Next: native MODEL predictor accepting standard sampler conditioning/sigmas; test against the stock Anima flow and preserve independent CLI.
+
 ## ComfyUI integration and adapter refactor
 
 Deliver an installable, independent native generation node with standard Comfy model folders, chainable DiT LoRA selection, cancellation of all child stages, batch IMAGE output and a real API workflow regression. Start with the existing native pipeline; standard MODEL/KSampler integration is a separate gate, not claimed by the generation node. Separate adapter planning from GPU folding, preflight real adapter files without GPU, preserve Anima BF16 rounding and CFG. Compare native outputs with stock ComfyUI on shared inputs where possible. Keep new gallery images private until explicit owner approval.
@@ -17,4 +22,4 @@ Native LoRA and standard CFG (2026-12-10): implemented multiple conventional DiT
 - Controlled comparison with shared noise/context is retained as research evidence only, not the public baseline.
 - Research: [native 4K generation](research-4k.md).
 
-2026-12-11: implemented independent Comfy node package, UI/API workflow, CPU client tests and real server registration/model discovery. Native adapter plans cache validated tensor spans and reject key collisions, support PEFT A/B and integer alpha, and split LLM-adapter and DiT coverage by phase. Base v1.0 and Aesthetic v1.1 each passed structural inspection of turbo4 v3 (364), Highres/Aesthetic Boost (448), and Turbo LoRA v0.2 (448 DiT + 60 LLM targets). Full GPU workflow regression and visual quality comparison remain open; no speedup is claimed from the metadata refactor. Detail Tweaker and Masterpiece downloads returned HTTP 401.
+2026-12-11: implemented independent Comfy node package, UI/API workflow, CPU client tests and real server registration/model discovery. Native adapter plans cache validated tensor spans and reject key collisions, support PEFT A/B and integer alpha, and split LLM-adapter and DiT coverage by phase. Base v1.0 and Aesthetic v1.1 each passed structural inspection of turbo4 v3 (364), Highres/Aesthetic Boost (448), and Turbo LoRA v0.2 (448 DiT + 60 LLM targets). Subsequent GPU workflow regression and single-scene visual comparison are recorded above; no speedup is claimed from the metadata refactor. Detail Tweaker and Masterpiece downloads returned HTTP 401.

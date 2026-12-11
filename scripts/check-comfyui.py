@@ -23,6 +23,7 @@ def main():
     p.add_argument("--steps",type=int,default=2)
     p.add_argument("--width",type=int,default=256)
     p.add_argument("--height",type=int,default=256)
+    p.add_argument("--stock-vae",action="store_true",help="Decode the native LATENT output with ordinary Comfy VAE nodes")
     p.add_argument("--registration-only",action="store_true")
     p.add_argument("--output",type=Path,required=True)
     args=p.parse_args()
@@ -65,7 +66,8 @@ def main():
                 if args.registration_only:
                     print("PASS: actual ComfyUI node registration and model discovery",flush=True)
                     return
-                def render(name,count,scale=None):
+                assert info["AnimaMetalGenerate"]["output"][:2] == ["IMAGE","LATENT"]
+                def render(name,count,scale=None,stock_vae=False):
                     graph=json.loads((ROOT/"comfyui_anima_metal/workflows/generate-api.json").read_text())
                     graph["1"]["inputs"].update(dit=args.dit.name,qwen=args.qwen.name,vae=args.vae.name,
                        width=args.width,height=args.height,steps=args.steps,batch_count=count)
@@ -78,6 +80,10 @@ def main():
                             prev=str(i)
                             graph[prev]={"class_type":"AnimaMetalLoRA","inputs":inputs}
                         graph["1"]["inputs"]["loras"]=[prev,0]
+                    if stock_vae:
+                        graph["100"]={"class_type":"VAELoader","inputs":{"vae_name":args.vae.name}}
+                        graph["101"]={"class_type":"VAEDecode","inputs":{"vae":["100",0],"samples":["1",1]}}
+                        graph["102"]={"class_type":"SaveImage","inputs":{"images":["101",0],"filename_prefix":name+"_stock_vae"}}
                     pid=request("/prompt",{"prompt":graph})["prompt_id"]
                     while True:
                         if proc.poll() is not None: raise RuntimeError("ComfyUI exited; see log")
@@ -93,10 +99,23 @@ def main():
                                     assert im.size==(args.width,args.height)
                                     hashes.append(hashlib.sha256(im.convert("RGB").tobytes()).hexdigest())
                             assert len(hashes)==count
+                            if stock_vae:
+                                import numpy as np
+                                native = result["outputs"]["2"]["images"]
+                                stock = result["outputs"]["102"]["images"]
+                                assert len(native)==len(stock)==count
+                                for a,b in zip(native,stock):
+                                    with Image.open(out/a["subfolder"]/a["filename"]) as im:
+                                        x=np.asarray(im.convert("RGB"),dtype=np.float32)
+                                    with Image.open(out/b["subfolder"]/b["filename"]) as im:
+                                        y=np.asarray(im.convert("RGB"),dtype=np.float32)
+                                    assert x.shape==y.shape==(args.height,args.width,3)
+                                    mae=float(np.abs(x-y).mean())
+                                    print("stock VAE MAE /255",mae,flush=True)
                             print(name,hashes,flush=True)
                             return hashes
                         time.sleep(1)
-                base=render("base",1)
+                base=render("base",1,stock_vae=args.stock_vae)
                 batch=render("batch",2)
                 assert batch[0]==base[0] and batch[0]!=batch[1], "batch first-seed parity failed"
                 if args.adapter:

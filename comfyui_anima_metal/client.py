@@ -100,6 +100,7 @@ def generate(qwen, dit, vae, positive, negative, width, height, steps, seed, cfg
     import numpy as np
     from PIL import Image
     import torch
+    from comfy.latent_formats import Wan21
     binary, qt, tt = engine()
     with tempfile.TemporaryDirectory(prefix="anima-metal-comfy-") as tmp:
         root = Path(tmp)
@@ -109,6 +110,7 @@ def generate(qwen, dit, vae, positive, negative, width, height, steps, seed, cfg
         output = root/("result.png" if count == 1 else "batch")
         cmd = command(binary, qwen, dit, vae, qt, tt, pos, neg, output, width, height,
                       steps, seed, cfg, sampler, count, loras)
+        cmd.append("--keep-latent")
         run(cmd, root/"engine.log", interrupted, progress, steps*count)
         files = [output] if count == 1 else [output/f"{seed+i}.png" for i in range(count)]
         images = []
@@ -117,4 +119,21 @@ def generate(qwen, dit, vae, positive, negative, width, height, steps, seed, cfg
                 if im.size != (width, height):
                     raise RuntimeError(f"Unexpected Anima output size: {im.size}")
                 images.append(np.asarray(im.convert("RGB"), dtype=np.float32)/255.0)
-        return torch.from_numpy(np.stack(images))
+        # The native sampler emits normalized, channel-major flow latents.
+        # Comfy's Anima MODEL and Qwen VAE use unnormalized Wan21 samples
+        # with a singleton temporal axis; do not expose internal layout.
+        latents = []
+        for file in files:
+            latents.append(read_native_latent(file.with_suffix(".f32"), width, height))
+        samples = Wan21().process_out(torch.from_numpy(np.stack(latents)))
+        return torch.from_numpy(np.stack(images)), {"samples": samples}
+
+def read_native_latent(path, width, height):
+    import numpy as np
+    expected = 16 * (height // 8) * (width // 8)
+    if path.stat().st_size != expected * 4:
+        raise RuntimeError(f"Invalid Anima latent byte length: {path.name}")
+    raw = np.fromfile(path, dtype="<f4")
+    if raw.size != expected or not np.isfinite(raw).all():
+        raise RuntimeError("Invalid Anima latent values")
+    return raw.reshape(16, 1, height // 8, width // 8)
