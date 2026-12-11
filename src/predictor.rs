@@ -2,6 +2,8 @@
 use super::*;
 use std::io::{BufRead, Read, Write};
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Request {
     width: usize,
     height: usize,
@@ -10,27 +12,7 @@ struct Request {
 }
 impl Request {
     fn parse(line: &[u8]) -> Result<Self> {
-        let value: Value = serde_json::from_slice(line)?;
-        let obj = value
-            .as_object()
-            .context("predictor header must be an object")?;
-        ensure!(obj.len() == 4, "unexpected predictor fields");
-        let dim = |key: &str| -> Result<usize> {
-            Ok(usize::try_from(
-                obj.get(key)
-                    .and_then(Value::as_u64)
-                    .context("invalid predictor dimension")?,
-            )?)
-        };
-        let r = Self {
-            width: dim("width")?,
-            height: dim("height")?,
-            tokens: dim("tokens")?,
-            sigma: obj
-                .get("sigma")
-                .and_then(Value::as_f64)
-                .context("invalid sigma")? as f32,
-        };
+        let r: Self = serde_json::from_slice(line)?;
         r.validate()?;
         Ok(r)
     }
@@ -43,6 +25,44 @@ impl Request {
         );
         Ok(())
     }
+}
+struct Frame {
+    request: Request,
+    latent: Vec<u8>,
+    context: Vec<u8>,
+}
+fn read_frame(input: &mut impl BufRead) -> Result<Option<Frame>> {
+    let mut line = Vec::new();
+    if input.by_ref().take(4097).read_until(b'\n', &mut line)? == 0 {
+        return Ok(None);
+    }
+    ensure!(
+        line.len() <= 4096 && line.last() == Some(&b'\n'),
+        "invalid predictor header"
+    );
+    let request = Request::parse(&line)?;
+    let n = request.width / 8 * request.height / 8 * 16;
+    let mut latent = vec![0u8; n * 4];
+    input.read_exact(&mut latent)?;
+    ensure!(
+        latent
+            .chunks_exact(4)
+            .all(|v| f32::from_le_bytes(v.try_into().unwrap()).is_finite()),
+        "nonfinite latent input"
+    );
+    let mut context = vec![0u8; request.tokens * 2048];
+    input.read_exact(&mut context)?;
+    ensure!(
+        context
+            .chunks_exact(2)
+            .all(|v| bf16::from_bits(u16::from_le_bytes(v.try_into().unwrap())).is_finite()),
+        "nonfinite context input"
+    );
+    Ok(Some(Frame {
+        request,
+        latent,
+        context,
+    }))
 }
 struct Geometry {
     h: usize,
@@ -129,32 +149,13 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
     output.flush()?;
     let mut evaluations = 0u64;
     let mut hits = 0u64;
-    loop {
-        let mut line = Vec::new();
-        if input.by_ref().take(4097).read_until(b'\n', &mut line)? == 0 {
-            break;
-        }
-        ensure!(
-            line.len() <= 4096 && line.last() == Some(&b'\n'),
-            "invalid predictor header"
-        );
-        let r = Request::parse(&line)?;
+    while let Some(Frame {
+        request: r,
+        latent,
+        context: ctx,
+    }) = read_frame(&mut input)?
+    {
         let n = r.width / 8 * r.height / 8 * 16;
-        let mut latent = vec![0u8; n * 4];
-        input.read_exact(&mut latent)?;
-        ensure!(
-            latent
-                .chunks_exact(4)
-                .all(|v| f32::from_le_bytes(v.try_into().unwrap()).is_finite()),
-            "nonfinite latent input"
-        );
-        let mut ctx = vec![0u8; r.tokens * 2048];
-        input.read_exact(&mut ctx)?;
-        ensure!(
-            ctx.chunks_exact(2)
-                .all(|v| bf16::from_bits(u16::from_le_bytes(v.try_into().unwrap())).is_finite()),
-            "nonfinite context input"
-        );
         let response = objc::rc::autoreleasepool(|| -> Result<Vec<f32>> {
             if !geometry.as_ref().is_some_and(|v| v.matches(&r)) {
                 geometry = None;
@@ -285,6 +286,30 @@ mod tests {
         let v = unpack_velocity(&words, 2, 4);
         assert_eq!(&v[..8], &[0., 16., 64., 80., 32., 48., 96., 112.]);
         assert_eq!(&v[8..16], &[1., 17., 65., 81., 33., 49., 97., 113.]);
+    }
+    #[test]
+    fn frame_validation() -> Result<()> {
+        use std::io::Cursor;
+        for header in [
+            r#"{"width":16,"width":16,"height":16,"tokens":1,"sigma":0.5}"#,
+            r#"{"width":16,"height":16,"tokens":1,"sigma":0.5,"extra":1}"#,
+            r#"{"width":16,"height":16,"tokens":1,"sigma":1e100}"#,
+            r#"{"width":16,"height":16,"tokens":1}"#,
+        ] {
+            assert!(Request::parse(header.as_bytes()).is_err());
+        }
+        let mut frame = b"{\"width\":16,\"height\":16,\"tokens\":1,\"sigma\":0.5}\n".to_vec();
+        let header_len = frame.len();
+        frame.resize(header_len + 256 + 2048, 0);
+        let mut input = Cursor::new(&frame);
+        let f = read_frame(&mut input)?.unwrap();
+        assert_eq!((f.latent.len(), f.context.len()), (256, 2048));
+        assert!(read_frame(&mut input)?.is_none());
+        assert!(read_frame(&mut Cursor::new(&frame[..frame.len() - 1])).is_err());
+        frame[header_len + 256..header_len + 258].copy_from_slice(&0x7f80u16.to_le_bytes());
+        assert!(read_frame(&mut Cursor::new(&frame)).is_err());
+        assert!(read_frame(&mut Cursor::new(vec![b'x'; 4097])).is_err());
+        Ok(())
     }
     #[test]
     fn header_bounds() {

@@ -96,7 +96,9 @@ def load_model(path, loras):
     model.diffusion_model=NativeDiffusion()
     model.native_source=(path,loras)
     model.anima_native_weight_shapes=shapes
+    model.anima_native_aliases=adapters.native_aliases(shapes)
     adapters.install_keys()
+    adapters.install_strict_loader()
     patcher=adapters.NativePatcher(model,device,torch.device("cpu"))
     lock=Lock()
     active=None

@@ -4,6 +4,8 @@
 
 Apply Illustrious's typed, bounded predictor framing and P-Image's complete standard LoRA preflight to Anima. Reject duplicate, orphan and unknown adapter targets rather than silently applying subsets, preserving valid adapter factors and clone-local semantics. Check all locally installed real adapter files through the standard loader; keep stock Comfy models unaffected. Reuse the independent Metal runtime and keep artwork private until explicitly owner-liked.
 
+Completed: typed bounded request framing rejects unknown and duplicate fields, truncated bodies and invalid values. Real standard Comfy loader checks on Base v1.0: Highres/Aesthetic Boost 448 targets, Turbo v0.2 508, Turbo 4step v3 364; all 3,004 factor tensors exact through export, including clone isolation, zero scale and unknown/orphan rejection. 51 Rust tests passed. This is structural qualification, not a new full-image quality claim.
+
 ## Current pass: native MODEL and Comfy sampler
 
 Expose the shared DiT prediction path via a bounded resident binary protocol, with reusable workspace and exact context KV cache. Provide a weightless Comfy MODEL, native CONDITIONING and ordinary KSampler/VAEDecode workflow; validate real adapter zero/active identity and stock flow comparison. Keep unsupported controls/patches explicit. Preserve standalone generation and private artwork.

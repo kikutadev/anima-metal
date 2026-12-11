@@ -49,6 +49,7 @@ dependencies = [
  "objc",
  "png",
  "safetensors",
+ "serde",
  "serde_json",
  "tempfile",
  "tokenizers",
