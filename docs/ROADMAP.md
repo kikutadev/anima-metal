@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current pass: exact two-context wire reuse
+
+Apply P-Image wire reduction to Anima's alternating CFG contexts. Reference either of the two existing MRU context entries, bounded by the current predictor session and exact BF16 bytes; reject absent or mismatched references. Compare real full-frame and abbreviated predictions across eviction and geometry changes, then qualify standard KSampler.
+
 ## Current pass: normalize adapter export and stock CLIP conditioning
 
 Normalize ordinary factor aliases before standard Comfy loading and reduce export copies without sharing mutable tensors. Check actual adapters and co-installed node packages. Cache repeated exact stock CLIP adaptation only for the sampling session, tied to the active LoRA stack; verify change of input and cleanup. Qualify actual standard KSampler after the protocol refactor.
