@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current pass: geometry-scoped predictor and exact KV storage
+
+Keep spatial workspaces resident across different CFG token lengths, growing only token-dependent projection buffers as needed. Avoid the redundant full-length KV compaction when there is no padding; borrow existing scratch for padded contexts, preserving suffix validation. Compare varied context lengths, padded and unpadded inputs, and actual standard sampler output with the prior build.
+
 ## Current pass: directly pack LoRA factors into Metal storage
 
 Avoid allocating per-factor conversion vectors and joined rank copies at load time. Fill shared F32 Metal buffers directly in the same rank order and scale arithmetic as the existing fold. Preserve the distinction between single-adapter scaling and concatenated multi-adapter rounding. Compare old/new real DiT predictions with active mixed adapters and test mixed dtypes/negative scales. Completed: BF16/F16/F32 factor conversion and offset/negative-scale tests, 52 Rust tests. Real active Highres Boost 0.35 + Turbo v0.2 -0.25 128×128 DiT predictions match exactly over four old/new/new/old runs. First prediction 10.503/1.592/1.519/1.672 s; first cold baseline is anomalous, no performance multiplier claimed.
