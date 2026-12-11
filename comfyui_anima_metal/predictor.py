@@ -16,11 +16,13 @@ class Predictor:
     def __init__(self, command):
         self.command = command
         self.child = None
+        self.contexts=[]
 
     @contextlib.contextmanager
     def session(self):
         if self.child is not None:
             raise RuntimeError("Anima predictor session already active")
+        self.contexts.clear()
         with tempfile.TemporaryFile() as log:
             self.child = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                           stderr=log, bufsize=0, env=child_env())
@@ -35,6 +37,7 @@ class Predictor:
                 raise
             finally:
                 child, self.child = self.child, None
+                self.contexts.clear()
                 try:
                     child.stdin.close()
                 except BrokenPipeError:
@@ -91,11 +94,18 @@ class Predictor:
         latent = x.detach().cpu().float().contiguous().numpy().astype("<f4",copy=False)
         if not np.isfinite(latent).all() or np.any((ctx.view(np.uint16) & 0x7f80)==0x7f80):
             raise ValueError("Nonfinite Anima predictor input")
-        self.write(json.dumps(dict(width=w*8,height=h*8,tokens=context.shape[1],sigma=float(sigma)),allow_nan=False).encode()+b"\n")
+        slot=next((i for i,previous in enumerate(self.contexts) if np.array_equal(previous,ctx)),None)
+        header=dict(width=w*8,height=h*8,tokens=context.shape[1],sigma=float(sigma),context_slot=slot)
+        self.write(json.dumps(header,allow_nan=False).encode()+b"\n")
         self.write(latent)
-        self.write(ctx)
+        if slot is None:self.write(ctx)
         raw = self.read(16*h*w*4)
         out = np.frombuffer(raw,dtype="<f4").reshape(1,16,1,h,w)
         if not np.isfinite(out).all():
             raise RuntimeError("Nonfinite native velocity")
+        if slot is None:
+            self.contexts.insert(0,ctx.copy())
+            del self.contexts[2:]
+        else:
+            self.contexts.insert(0,self.contexts.pop(slot))
         return torch.from_numpy(out).to(x.device)

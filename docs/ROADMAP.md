@@ -2,7 +2,7 @@
 
 ## Current pass: exact two-context wire reuse
 
-Apply P-Image wire reduction to Anima's alternating CFG contexts. Reference either of the two existing MRU context entries, bounded by the current predictor session and exact BF16 bytes; reject absent or mismatched references. Compare real full-frame and abbreviated predictions across eviction and geometry changes, then qualify standard KSampler.
+Apply P-Image wire reduction to Anima's alternating CFG contexts. Reference either of the two existing MRU context entries, bounded by the current predictor session and exact BF16 bytes; reject absent or mismatched references. Compare real full-frame and abbreviated predictions across eviction and geometry changes, then qualify standard KSampler. Completed: 7 real full/reference predictions exactly match, including geometry and eviction; 229,376 bytes omitted and absent slot rejected. Six actual ER-SDE standard/custom/zero/active/batch graphs with two adapters produced all seven RGB outputs identical to the previous build. Base graph omitted 2,097,152 context bytes and batch graph omitted 6,291,456 bytes. Rust 51 tests, child transport and CLIP cache CPU checks passed. No matched-load wall-time claim.
 
 ## Current pass: normalize adapter export and stock CLIP conditioning
 

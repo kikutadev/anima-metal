@@ -9,6 +9,8 @@ struct Request {
     height: usize,
     tokens: usize,
     sigma: f32,
+    #[serde(default)]
+    context_slot: Option<usize>,
 }
 impl Request {
     fn parse(line: &[u8]) -> Result<Self> {
@@ -20,6 +22,10 @@ impl Request {
         config::validate_dimensions(self.width, self.height, 1)?;
         ensure!((1..=4096).contains(&self.tokens), "invalid context tokens");
         ensure!(
+            self.context_slot.is_none_or(|slot| slot < 2),
+            "invalid context slot"
+        );
+        ensure!(
             self.sigma.is_finite() && (0. ..=1.).contains(&self.sigma),
             "invalid flow sigma"
         );
@@ -29,7 +35,7 @@ impl Request {
 struct Frame {
     request: Request,
     latent: Vec<u8>,
-    context: Vec<u8>,
+    context: Option<Vec<u8>>,
 }
 fn read_frame(input: &mut impl BufRead) -> Result<Option<Frame>> {
     let mut line = Vec::new();
@@ -50,14 +56,19 @@ fn read_frame(input: &mut impl BufRead) -> Result<Option<Frame>> {
             .all(|v| f32::from_le_bytes(v.try_into().unwrap()).is_finite()),
         "nonfinite latent input"
     );
-    let mut context = vec![0u8; request.tokens * 2048];
-    input.read_exact(&mut context)?;
-    ensure!(
-        context
-            .chunks_exact(2)
-            .all(|v| bf16::from_bits(u16::from_le_bytes(v.try_into().unwrap())).is_finite()),
-        "nonfinite context input"
-    );
+    let context = if request.context_slot.is_none() {
+        let mut context = vec![0u8; request.tokens * 2048];
+        input.read_exact(&mut context)?;
+        ensure!(
+            context
+                .chunks_exact(2)
+                .all(|v| bf16::from_bits(u16::from_le_bytes(v.try_into().unwrap())).is_finite()),
+            "nonfinite context input"
+        );
+        Some(context)
+    } else {
+        None
+    };
     Ok(Some(Frame {
         request,
         latent,
@@ -149,17 +160,31 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
     output.flush()?;
     let mut evaluations = 0u64;
     let mut hits = 0u64;
+    let mut omitted = 0usize;
     while let Some(Frame {
         request: r,
         latent,
-        context: ctx,
+        context,
     }) = read_frame(&mut input)?
     {
         let n = r.width / 8 * r.height / 8 * 16;
         let response = objc::rc::autoreleasepool(|| -> Result<Vec<f32>> {
+            let slot = r.context_slot;
+            let ctx = match slot {
+                Some(i) => {
+                    let entry = cache.get(i).context("missing cached context slot")?;
+                    ensure!(
+                        entry.raw.len() == r.tokens * 2048,
+                        "cached context token mismatch"
+                    );
+                    omitted += entry.raw.len();
+                    entry.raw.as_slice()
+                }
+                None => context.as_deref().context("missing full context")?,
+            };
             if !geometry.as_ref().is_some_and(|v| v.matches(&r)) {
                 geometry = None;
-                geometry = Some(Geometry::new(&g, &r, &ctx)?);
+                geometry = Some(Geometry::new(&g, &r, ctx)?);
             }
             let geo = geometry.as_ref().unwrap();
             if model.is_none() {
@@ -179,7 +204,7 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
                 model = Some(loaded);
             }
             let model = model.as_mut().unwrap();
-            if let Some(i) = cache.iter().position(|c| c.raw == ctx) {
+            if let Some(i) = slot.or_else(|| cache.iter().position(|c| c.raw == ctx)) {
                 let entry = cache.remove(i).unwrap();
                 cache.push_front(entry);
                 hits += 1;
@@ -196,7 +221,7 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
                     .min(r.tokens);
                 // The workspace can be reused across prompts of equal length.
                 // Project directly from the current context, not the old buffer.
-                let current = g.fp16_from_bf16(&ctx);
+                let current = g.fp16_from_bf16(ctx);
                 let mut kv = Vec::with_capacity(model.blocks.len());
                 for (b, weights) in model.blocks.iter_mut().zip(&originals) {
                     b.ca.kv = weights.clone();
@@ -214,7 +239,10 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
                         stored: c.stored,
                     });
                 }
-                cache.push_front(ContextCache { raw: ctx, kv });
+                cache.push_front(ContextCache {
+                    raw: context.context("missing full context for cache miss")?,
+                    kv,
+                });
                 cache.truncate(2);
             }
             for (b, kv) in model.blocks.iter_mut().zip(&cache[0].kv) {
@@ -270,7 +298,7 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
     }
     eprintln!(
         "{}",
-        json!({"evaluations":evaluations,"context_cache_hits":hits,"memory":memory_report()})
+        json!({"evaluations":evaluations,"context_cache_hits":hits,"omitted_context_bytes":omitted,"memory":memory_report()})
     );
     Ok(())
 }
@@ -295,6 +323,7 @@ mod tests {
             r#"{"width":16,"height":16,"tokens":1,"sigma":0.5,"extra":1}"#,
             r#"{"width":16,"height":16,"tokens":1,"sigma":1e100}"#,
             r#"{"width":16,"height":16,"tokens":1}"#,
+            r#"{"width":16,"height":16,"tokens":1,"sigma":0.5,"context_slot":2}"#,
         ] {
             assert!(Request::parse(header.as_bytes()).is_err());
         }
@@ -303,12 +332,21 @@ mod tests {
         frame.resize(header_len + 256 + 2048, 0);
         let mut input = Cursor::new(&frame);
         let f = read_frame(&mut input)?.unwrap();
-        assert_eq!((f.latent.len(), f.context.len()), (256, 2048));
+        assert_eq!((f.latent.len(), f.context.unwrap().len()), (256, 2048));
         assert!(read_frame(&mut input)?.is_none());
         assert!(read_frame(&mut Cursor::new(&frame[..frame.len() - 1])).is_err());
         frame[header_len + 256..header_len + 258].copy_from_slice(&0x7f80u16.to_le_bytes());
         assert!(read_frame(&mut Cursor::new(&frame)).is_err());
         assert!(read_frame(&mut Cursor::new(vec![b'x'; 4097])).is_err());
+        let mut short =
+            b"{\"width\":16,\"height\":16,\"tokens\":1,\"sigma\":0.5,\"context_slot\":1}\n"
+                .to_vec();
+        short.resize(short.len() + 256, 0);
+        let mut reader = Cursor::new(short);
+        let f = read_frame(&mut reader)?.unwrap();
+        assert_eq!(f.request.context_slot, Some(1));
+        assert!(f.context.is_none());
+        assert!(read_frame(&mut reader)?.is_none());
         Ok(())
     }
     #[test]
@@ -325,6 +363,7 @@ mod tests {
                 height: 256,
                 tokens: t,
                 sigma: s,
+                context_slot: None,
             };
             assert_eq!(r.validate().is_ok(), w == 256 && t == 512 && s == 0.5);
         }
