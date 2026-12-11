@@ -42,26 +42,45 @@ def install_keys():
     lora.model_lora_keys_unet=discover
 
 
-def validate_raw_adapter(model,weights):
+def normalize_adapter(model,weights):
     aliases=model.anima_native_aliases
-    formats=((".lora_down.weight",".lora_up.weight"),(".lora_A.weight",".lora_B.weight"),
-             (".lora_A.default.weight",".lora_B.default.weight"),(".lora_A",".lora_B"))
-    used=set();targets=set()
+    formats=((".lora_down.weight",".lora_up.weight"),
+             (".lora_A.weight",".lora_B.weight"),
+             (".lora_A.default.weight",".lora_B.default.weight"),
+             (".lora_A",".lora_B"),
+             (".lora.down.weight",".lora.up.weight"),
+             ("_lora.down.weight","_lora.up.weight"),
+             (".lora_linear_layer.down.weight",".lora_linear_layer.up.weight"))
+    used=set();targets=set();canonical={}
     for key in weights:
         for down,up in formats:
             if not key.endswith(down):continue
             stem=key[:-len(down)]
-            name=aliases.get(stem)
-            if name is None or name in targets:
-                raise ValueError("Unknown or duplicate Anima LoRA target: "+stem)
+            if stem not in aliases:
+                raise ValueError("Unknown native LoRA target: "+stem)
+            name=aliases[stem]
+            if name in targets:
+                raise ValueError("Duplicate native LoRA target: "+stem)
             if stem+up not in weights:
-                raise ValueError("Missing Anima LoRA up factor: "+stem)
+                raise ValueError("Missing native LoRA up factor: "+stem)
+            target=name.removesuffix(".weight")
+            if target not in aliases:
+                raise ValueError("Missing canonical native LoRA alias: "+target)
+
             targets.add(name);used.update((key,stem+up))
-            if stem+".alpha" in weights:used.add(stem+".alpha")
+            canonical[target+".lora_down.weight"]=weights[key]
+            canonical[target+".lora_up.weight"]=weights[stem+up]
+            if stem+".alpha" in weights:
+                used.add(stem+".alpha")
+                canonical[target+".alpha"]=weights[stem+".alpha"]
             break
     if not targets or used!=set(weights):
-        raise ValueError("Unsupported or orphan Anima LoRA tensors")
-    return targets
+        raise ValueError("Unsupported or orphan native LoRA tensors")
+    return canonical,targets
+
+
+def validate_raw_adapter(model,weights):
+    return normalize_adapter(model,weights)[1]
 
 
 def install_strict_loader():
@@ -75,7 +94,17 @@ def install_strict_loader():
             # part of MODEL, not a separate Comfy text encoder.
             if clip is not None and strength_clip!=0:
                 raise ValueError("Anima native LoRA targets MODEL only; set CLIP strength to zero")
-            validate_raw_adapter(model.model,lora)
+            lora,targets=normalize_adapter(model.model,lora)
+            result=original(model,clip,lora,strength_model,strength_clip,*args,**kwargs)
+            if strength_model!=0:
+                groups=result[0].get_attachment(KEY) or ()
+                if not groups:
+                    raise ValueError("No native LoRA targets accepted")
+                accepted={k.removesuffix(".lora_down.weight")+".weight" for k in groups[-1][2] if k.endswith(".lora_down.weight")}
+
+                if accepted!=targets:
+                    raise ValueError("Incomplete native LoRA mapping")
+            return result
         return original(model,clip,lora,strength_model,strength_clip,*args,**kwargs)
     load._anima_native_strict=True
     sd.load_lora_for_models=load
@@ -127,6 +156,19 @@ class NativePatcher(model_patcher.ModelPatcher):
 def signature(patcher):
     return patcher.model.native_source,tuple(g[0] for g in patcher.get_attachment(KEY) or ())
 
+def export_tensors(tensors):
+    """Borrow independent contiguous CPU factors; copy only aliased storage."""
+    packed={};seen=set()
+    for key,value in tensors.items():
+        tensor=value.detach().cpu().contiguous()
+        storage=tensor.untyped_storage().data_ptr()
+        if storage in seen:
+            tensor=tensor.clone()
+        seen.add(storage)
+        packed[key]=tensor
+    return packed
+
+
 @contextlib.contextmanager
 def effective_source(patcher):
     dit,loras=patcher.model.native_source
@@ -138,6 +180,6 @@ def effective_source(patcher):
         extra=[]
         for i,(_,strength,tensors) in enumerate(groups):
             path=Path(d)/f"{i}.safetensors"
-            save_file({k:v.detach().cpu().contiguous().clone() for k,v in tensors.items()},str(path))
+            save_file(export_tensors(tensors),str(path))
             extra.append((str(path),strength))
         yield dit,loras+tuple(extra)

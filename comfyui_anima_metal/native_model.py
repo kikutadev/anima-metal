@@ -30,7 +30,7 @@ class NativeAnima(model_base.Anima):
         if kwargs.get("t5xxl_ids") is not None:
             if kwargs.get("anima_native_source") is not None:
                 raise ValueError("Ambiguous native and raw CLIP conditioning")
-            kwargs["cross_attn"] = adapt_clip(self.native_active_source,kwargs["cross_attn"],
+            kwargs["cross_attn"] = self.native_clip_cache.get(kwargs["cross_attn"],
                                                kwargs.pop("t5xxl_ids"),kwargs.pop("t5xxl_weights",None))
         elif kwargs.get("anima_native_source") != self.native_active_signature:
             raise ValueError("Use Anima CLIPTextEncode or Anima Metal Text Encode with the same MODEL")
@@ -113,6 +113,7 @@ def load_model(path, loras):
             with adapters.effective_source(current) as source:
                 model.native_active_source=source
                 model.native_active_signature=adapters.signature(current)
+                model.native_clip_cache=ClipContextCache(source)
                 command=[str(binary),"predict-server",source[0],*adapter_args(source[1])]
                 with Predictor(command).session() as predictor:
                     active=predictor
@@ -121,6 +122,7 @@ def load_model(path, loras):
             active=None
             model.native_active_source=None
             model.native_active_signature=None
+            model.native_clip_cache=None
             lock.release()
 
     def diffusion(executor,x,timesteps,context,control,options,**kwargs):
@@ -148,16 +150,46 @@ def read_context(output):
         raise RuntimeError("Nonfinite text context")
     return tensor
 
-def adapt_clip(source,hidden,ids,weights):
-    dit,loras=source
+class ClipContextCache:
+    """Two exact entries scoped to one sampling session and its adapter stack."""
+    def __init__(self,source):
+        self.source=source
+        self.entries=[]
+        self.hits=0
+
+    def get(self,hidden,ids,weights):
+        # Match the actual wire conversion, not object identity. Preserve
+        # signed zeros and compare all bytes, including the token weights.
+        hidden,ids,weights=clip_inputs(hidden,ids,weights)
+        key=(tuple(hidden.shape),hidden.view(torch.int16).numpy().tobytes(),
+             tuple(ids.shape),ids.numpy().tobytes(),weights.numpy().tobytes())
+        for i,(stored,result) in enumerate(self.entries):
+            if stored==key:
+                self.entries.insert(0,self.entries.pop(i))
+                self.hits+=1
+                return result.clone()
+        result=adapt_clip(self.source,hidden,ids,weights)
+        self.entries.insert(0,(key,result.clone()))
+        del self.entries[2:]
+        return result
+
+
+def clip_inputs(hidden,ids,weights):
     if hidden.ndim!=3 or hidden.shape[0]!=1 or hidden.shape[2]!=1024 or not 1<=hidden.shape[1]<=4096:
         raise ValueError("Expected single Anima Qwen hidden-state sequence")
     if ids.ndim!=1 or not 1<=ids.numel()<=4096 or ids.dtype not in (torch.int32,torch.int64):
         raise ValueError("Invalid Anima T5 token IDs")
-    if weights is None:
-        weights=torch.ones(ids.numel())
-    if weights.shape!=ids.shape or not torch.isfinite(weights).all():
-        raise ValueError("Invalid Anima T5 token weights")
+    hidden=hidden.detach().cpu().to(torch.bfloat16).contiguous()
+    ids=ids.detach().cpu().to(torch.int64).contiguous()
+    weights=(torch.ones(ids.numel()) if weights is None else weights.detach().cpu().float().contiguous())
+    if weights.shape!=ids.shape or not torch.isfinite(weights).all() or not torch.isfinite(hidden).all() or not ((ids>=0)&(ids<32128)).all():
+        raise ValueError("Invalid Anima T5 context values")
+    return hidden,ids,weights
+
+
+def adapt_clip(source,hidden,ids,weights):
+    dit,loras=source
+    hidden,ids,weights=clip_inputs(hidden,ids,weights)
     binary=client.binary()
     with tempfile.TemporaryDirectory(prefix="anima-clip-adapter-") as d:
         root=Path(d)
