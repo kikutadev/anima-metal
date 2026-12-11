@@ -1,5 +1,9 @@
 # Roadmap
 
+## ComfyUI integration and adapter refactor
+
+Deliver an installable, independent native generation node with standard Comfy model folders, chainable DiT LoRA selection, cancellation of all child stages, batch IMAGE output and a real API workflow regression. Start with the existing native pipeline; standard MODEL/KSampler integration is a separate gate, not claimed by the generation node. Separate adapter planning from GPU folding, preflight real adapter files without GPU, preserve Anima BF16 rounding and CFG. Compare native outputs with stock ComfyUI on shared inputs where possible. Keep new gallery images private until explicit owner approval.
+
 Native LoRA and standard CFG (2026-12-10): implemented multiple conventional DiT block adapters with independent scales, native GPU load-time folding and two-condition FP32 CFG for fixed-grid dense inference. All 45 Rust tests passed. Real Anima Base v1.0 checkpoint, synthetic rank-2 adapters: 256×256 Euler/2 steps verified zero-scale equality, identical positive/negative CFG equality, and changed latents with distinct negative text and nonzero adapters. Public generate CLI at 1024×1280, ER-SDE/2 steps, CFG 4.5 and two adapters completed PNG generation. Reproduce with scripts/check-lora-render.py. Real style adapters, Aesthetic and full-length high-quality generation remain to be evaluated; no art quality conclusion from the synthetic test.
 
 - Public benchmark baseline: unmodified MFlux CLI, default compute/memory settings, with only the documented quantize option for Q8/Q4. Match checkpoint, prompt, resolution, seed, steps and guidance; repeat in opposite order and report full wall time, peak physical footprint and images. Controlled non-stock MLX results are historical research only.
