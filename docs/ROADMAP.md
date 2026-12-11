@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current pass: normalize adapter export and stock CLIP conditioning
+
+Normalize ordinary factor aliases before standard Comfy loading and reduce export copies without sharing mutable tensors. Check actual adapters and co-installed node packages. Cache repeated exact stock CLIP adaptation only for the sampling session, tied to the active LoRA stack; verify change of input and cleanup. Qualify actual standard KSampler after the protocol refactor.
+
 ## Current pass: strict native sampler boundaries
 
 Apply Illustrious's typed, bounded predictor framing and P-Image's complete standard LoRA preflight to Anima. Reject duplicate, orphan and unknown adapter targets rather than silently applying subsets, preserving valid adapter factors and clone-local semantics. Check all locally installed real adapter files through the standard loader; keep stock Comfy models unaffected. Reuse the independent Metal runtime and keep artwork private until explicitly owner-liked.
