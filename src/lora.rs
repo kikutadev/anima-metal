@@ -80,41 +80,50 @@ impl AdapterSet {
         // each up matrix. One FP32 accumulation and one BF16 rounding.
         let (n, k) = (t.shape()[0], t.shape()[1]);
         let mut parts = Vec::new();
-        let mut down_all = Vec::new();
         let mut rank = 0usize;
-        for a in selected {
-            let target = &a.targets[key];
-            let down = target.down.view(&a.map)?;
-            let up = target.up.view(&a.map)?;
+        for adapter in selected {
+            let target = &adapter.targets[key];
+            let down = target.down.view(&adapter.map)?;
+            let up = target.up.view(&adapter.map)?;
             let r = down.shape()[0];
-            let factor = target.factor;
-            if factor == 0. {
+            if target.factor == 0. {
                 continue;
             }
-            rank += r;
-            down_all.extend(float_data(&down)?);
-            let mut up = float_data(&up)?;
-            for v in &mut up {
-                *v *= factor;
-            }
-            ensure!(
-                up.iter().all(|v| v.is_finite()),
-                "nonfinite scaled LoRA weight"
-            );
-            parts.push((r, up));
+            let offset = rank;
+            rank = rank.checked_add(r).context("LoRA rank overflow")?;
+            parts.push((offset, r, target.factor, down, up));
         }
         if rank == 0 {
             return Ok(None);
         }
         ensure!(rank <= u32::MAX as usize, "LoRA rank overflow");
-        let mut up_all = Vec::with_capacity(n * rank);
-        for row in 0..n {
-            for (r, up) in &parts {
-                up_all.extend_from_slice(&up[row * r..(row + 1) * r]);
+        let (a, b) = (g.alloc(rank * k * 4), g.alloc(n * rank * 4));
+        {
+            // CPU owns fresh shared buffers until dispatch; no GPU consumer
+            // or other writer exists. All elements are filled exactly once.
+            let dst_a =
+                unsafe { std::slice::from_raw_parts_mut(a.contents().cast::<f32>(), rank * k) };
+            let dst_b =
+                unsafe { std::slice::from_raw_parts_mut(b.contents().cast::<f32>(), n * rank) };
+            for (offset, r, factor, down, up) in parts {
+                write_factors(
+                    &down,
+                    &mut dst_a[offset * k..(offset + r) * k],
+                    0,
+                    k * r,
+                    1.,
+                )?;
+                for row in 0..n {
+                    write_factors(
+                        &up,
+                        &mut dst_b[row * rank + offset..row * rank + offset + r],
+                        row * r,
+                        r,
+                        factor,
+                    )?;
+                }
             }
         }
-        let a = g.data(bytes(&down_all));
-        let b = g.data(bytes(&up_all));
         let out = g.data(t.data());
         let c = g.q.new_command_buffer();
         g.dispatch(
@@ -143,25 +152,51 @@ pub struct Adapter {
     scale: f32,
     name: String,
 }
-fn float_data(t: &TensorView) -> Result<Vec<f32>> {
-    let data = t.data();
-    let out: Vec<f32> = match t.dtype() {
-        Dtype::BF16 => data
-            .chunks_exact(2)
-            .map(|b| bf16::from_bits(u16::from_le_bytes([b[0], b[1]])).to_f32())
-            .collect(),
-        Dtype::F16 => data
-            .chunks_exact(2)
-            .map(|b| f16::from_bits(u16::from_le_bytes([b[0], b[1]])).to_f32())
-            .collect(),
-        Dtype::F32 => data
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes(b.try_into().unwrap()))
-            .collect(),
+fn write_factors(
+    t: &TensorView,
+    out: &mut [f32],
+    start: usize,
+    count: usize,
+    scale: f32,
+) -> Result<()> {
+    ensure!(out.len() == count, "invalid factor output");
+    let end = start.checked_add(count).context("factor span overflow")?;
+    match t.dtype() {
+        Dtype::BF16 | Dtype::F16 => {
+            let data = t
+                .data()
+                .get(start * 2..end * 2)
+                .context("invalid factor span")?;
+            for (dst, b) in out.iter_mut().zip(data.chunks_exact(2)) {
+                let bits = u16::from_le_bytes([b[0], b[1]]);
+                let value = if t.dtype() == Dtype::BF16 {
+                    bf16::from_bits(bits).to_f32()
+                } else {
+                    f16::from_bits(bits).to_f32()
+                };
+                *dst = value * scale;
+            }
+        }
+        Dtype::F32 => {
+            let data = t
+                .data()
+                .get(start * 4..end * 4)
+                .context("invalid factor span")?;
+            for (dst, b) in out.iter_mut().zip(data.chunks_exact(4)) {
+                *dst = f32::from_le_bytes(b.try_into().unwrap()) * scale;
+            }
+        }
         _ => bail!("unsupported LoRA dtype"),
-    };
+    }
     ensure!(out.iter().all(|x| x.is_finite()), "nonfinite LoRA weight");
-    Ok(out)
+    Ok(())
+}
+fn factor_buffer(g: &Gpu, t: &TensorView) -> Result<Buffer> {
+    let n = t.shape().iter().product();
+    let b = g.alloc(n * 4);
+    let out = unsafe { std::slice::from_raw_parts_mut(b.contents().cast::<f32>(), n) };
+    write_factors(t, out, 0, n, 1.)?;
+    Ok(b)
 }
 impl Adapter {
     pub fn load(path: &Path, scale: f32, base: &SafeTensors) -> Result<Self> {
@@ -226,8 +261,8 @@ impl Adapter {
         if factor == 0.0 {
             return Ok(None);
         }
-        let a = g.data(bytes(&float_data(&down)?));
-        let b = g.data(bytes(&float_data(&up)?));
+        let a = factor_buffer(g, &down)?;
+        let b = factor_buffer(g, &up)?;
         let out = g.data(t.data());
         let (n, k) = (t.shape()[0], t.shape()[1]);
         let c = g.q.new_command_buffer();
@@ -254,6 +289,35 @@ impl Adapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn factor_pack_mixed_types_and_slices() -> Result<()> {
+        let values = [-0.0f32, 0.125, -1.25, 2.];
+        let f16s = values.map(|v| f16::from_f32(v).to_bits());
+        let bf16s = values.map(|v| bf16::from_f32(v).to_bits());
+        for (dtype, raw) in [
+            (Dtype::F32, bytes(&values)),
+            (Dtype::F16, bytes(&f16s)),
+            (Dtype::BF16, bytes(&bf16s)),
+        ] {
+            let t = TensorView::new(dtype, vec![2, 2], raw)?;
+            let mut out = [0.; 4];
+            write_factors(&t, &mut out, 0, 4, -0.25)?;
+            assert_eq!(out.map(f32::to_bits), values.map(|v| (v * -0.25).to_bits()));
+            write_factors(&t, &mut out[..2], 2, 2, 1.)?;
+            assert_eq!(out[..2], values[2..]);
+            assert!(write_factors(&t, &mut out[..2], 3, 2, 1.).is_err());
+        }
+        let bad = [f32::INFINITY];
+        assert!(write_factors(
+            &TensorView::new(Dtype::F32, vec![1], bytes(&bad))?,
+            &mut [0.],
+            0,
+            1,
+            1.
+        )
+        .is_err());
+        Ok(())
+    }
     #[test]
     fn multiple_adapters_match_cpu() -> Result<()> {
         use safetensors::tensor::serialize_to_file;
@@ -403,10 +467,7 @@ pub fn bench(args: &[String]) -> Result<()> {
         let rank = down.shape()[0];
         let (n, k) = (w.shape()[0], w.shape()[1]);
         let factor = target.factor;
-        let (a, b) = (
-            g.data(bytes(&float_data(&down)?)),
-            g.data(bytes(&float_data(&up)?)),
-        );
+        let (a, b) = (factor_buffer(&g, &down)?, factor_buffer(&g, &up)?);
         let out = [
             g.alloc(w.data().len()),
             g.alloc(w.data().len()),

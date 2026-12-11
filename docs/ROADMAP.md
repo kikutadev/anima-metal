@@ -2,7 +2,7 @@
 
 ## Current pass: directly pack LoRA factors into Metal storage
 
-Avoid allocating per-factor conversion vectors and joined rank copies at load time. Fill shared F32 Metal buffers directly in the same rank order and scale arithmetic as the existing fold. Preserve the distinction between single-adapter scaling and concatenated multi-adapter rounding. Compare old/new real DiT predictions with active mixed adapters and test mixed dtypes/negative scales.
+Avoid allocating per-factor conversion vectors and joined rank copies at load time. Fill shared F32 Metal buffers directly in the same rank order and scale arithmetic as the existing fold. Preserve the distinction between single-adapter scaling and concatenated multi-adapter rounding. Compare old/new real DiT predictions with active mixed adapters and test mixed dtypes/negative scales. Completed: BF16/F16/F32 factor conversion and offset/negative-scale tests, 52 Rust tests. Real active Highres Boost 0.35 + Turbo v0.2 -0.25 128×128 DiT predictions match exactly over four old/new/new/old runs. First prediction 10.503/1.592/1.519/1.672 s; first cold baseline is anomalous, no performance multiplier claimed.
 
 ## Current pass: exact two-context wire reuse
 
@@ -51,3 +51,5 @@ Native LoRA and standard CFG (2026-12-10): implemented multiple conventional DiT
 - Research: [native 4K generation](research-4k.md).
 
 2026-12-11: implemented independent Comfy node package, UI/API workflow, CPU client tests and real server registration/model discovery. Native adapter plans cache validated tensor spans and reject key collisions, support PEFT A/B and integer alpha, and split LLM-adapter and DiT coverage by phase. Base v1.0 and Aesthetic v1.1 each passed structural inspection of turbo4 v3 (364), Highres/Aesthetic Boost (448), and Turbo LoRA v0.2 (448 DiT + 60 LLM targets). Subsequent GPU workflow regression and single-scene visual comparison are recorded above; no speedup is claimed from the metadata refactor. Detail Tweaker and Masterpiece downloads returned HTTP 401.
+
+- Final direct-factor regression: six real ComfyUI graphs (base, batch, zero, active, standard zero and standard active) produced seven RGB-exact images against the preceding build.
