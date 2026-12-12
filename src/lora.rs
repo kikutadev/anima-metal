@@ -125,23 +125,7 @@ impl AdapterSet {
             }
         }
         let out = g.data(t.data());
-        let c = g.q.new_command_buffer();
-        g.dispatch(
-            c,
-            "lora_fold",
-            &[&out, &a, &b],
-            &[&[
-                n as u32,
-                k as u32,
-                rank as u32,
-                1f32.to_bits(),
-                u32::from(fp16),
-            ]],
-            size(k.div_ceil(16), n.div_ceil(16)),
-            256,
-            true,
-        );
-        g.finish(c)?;
+        dispatch_fold(g, "lora_fold", &out, &a, &b, n, k, rank, 1., fp16)?;
         Ok(Some(out))
     }
 }
@@ -265,25 +249,50 @@ impl Adapter {
         let b = factor_buffer(g, &up)?;
         let out = g.data(t.data());
         let (n, k) = (t.shape()[0], t.shape()[1]);
-        let c = g.q.new_command_buffer();
-        g.dispatch(
-            c,
-            "lora_fold",
-            &[&out, &a, &b],
-            &[&[
-                n as u32,
-                k as u32,
-                rank as u32,
-                factor.to_bits(),
-                u32::from(fp16),
-            ]],
-            size(k.div_ceil(16), n.div_ceil(16)),
-            256,
-            true,
-        );
-        g.finish(c)?;
+        dispatch_fold(g, "lora_fold", &out, &a, &b, n, k, rank, factor, fp16)?;
         Ok(Some(out))
     }
+}
+
+// Single and stacked adapters share one checked dispatch. Preserve the
+// exact BF16 rounding before optional FP16 conversion.
+#[allow(clippy::too_many_arguments)]
+fn dispatch_fold(
+    g: &Gpu,
+    kernel: &str,
+    out: &Buffer,
+    a: &Buffer,
+    b: &Buffer,
+    n: usize,
+    k: usize,
+    rank: usize,
+    scale: f32,
+    fp16: bool,
+) -> Result<()> {
+    let bad = g.data(&0u32.to_le_bytes());
+    let c = g.q.new_command_buffer();
+    let tile = if kernel == "lora_fold" { 16 } else { 32 };
+    g.dispatch(
+        c,
+        kernel,
+        &[out, a, b, &bad],
+        &[&[
+            n as u32,
+            k as u32,
+            rank as u32,
+            scale.to_bits(),
+            u32::from(fp16),
+        ]],
+        size(k.div_ceil(tile), n.div_ceil(tile)),
+        if tile == 16 { 256 } else { 128 },
+        true,
+    );
+    g.finish(c)?;
+    ensure!(
+        unsafe { *bad.contents().cast::<u32>() } == 0,
+        "nonfinite folded LoRA weight"
+    );
+    Ok(())
 }
 
 #[cfg(test)]
@@ -377,6 +386,23 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn checked_fold_rejects_overflow_and_nonfinite() -> Result<()> {
+        let g = Gpu::new_for("all")?;
+        let a = g.data(bytes(&[512f32; 3 * 7]));
+        let b = g.data(bytes(&[512f32; 5 * 3]));
+        for kernel in ["lora_fold", "lora_fold_simd", "lora_fold_simd_half"] {
+            let out = g.data(bytes(&[0u16; 35]));
+            assert!(dispatch_fold(&g, kernel, &out, &a, &b, 5, 7, 3, 1., true).is_err());
+            let out = g.data(bytes(&[0x7fc0u16; 35]));
+            assert!(dispatch_fold(&g, kernel, &out, &a, &b, 5, 7, 3, 0.001, false).is_err());
+            let out = g.data(bytes(&[0u16; 35]));
+            dispatch_fold(&g, kernel, &out, &a, &b, 5, 7, 3, 0.001, false)?;
+            let out = g.data(bytes(&[0u16; 35]));
+            assert!(dispatch_fold(&g, kernel, &out, &a, &b, 5, 7, 3, f32::MAX, false).is_err());
+        }
+        Ok(())
+    }
+    #[test]
     fn metal_fold_matches_cpu() -> Result<()> {
         let g = Gpu::new_for("dit")?;
         let (n, k, rank) = (19usize, 23usize, 17usize);
@@ -393,23 +419,18 @@ mod tests {
         for scale in [-0.5f32, 0.0, 1.25] {
             for fp16 in [false, true] {
                 let out = g.data(bytes(&w));
-                let c = g.q.new_command_buffer();
-                g.dispatch(
-                    c,
+                dispatch_fold(
+                    &g,
                     "lora_fold",
-                    &[&out, &a_buf, &b_buf],
-                    &[&[
-                        n as u32,
-                        k as u32,
-                        rank as u32,
-                        scale.to_bits(),
-                        u32::from(fp16),
-                    ]],
-                    size(k.div_ceil(16), n.div_ceil(16)),
-                    256,
-                    true,
-                );
-                g.finish(c)?;
+                    &out,
+                    &a_buf,
+                    &b_buf,
+                    n,
+                    k,
+                    rank,
+                    scale,
+                    fp16,
+                )?;
                 let result =
                     unsafe { std::slice::from_raw_parts(out.contents().cast::<u16>(), n * k) };
                 for i in 0..n * k {
@@ -486,18 +507,18 @@ pub fn bench(args: &[String]) -> Result<()> {
                 };
                 g.reset_metrics();
                 objc::rc::autoreleasepool(|| -> Result<()> {
-                    let c = g.q.new_command_buffer();
-                    let tile = if i == 0 { 16 } else { 32 };
-                    g.dispatch(
-                        c,
+                    dispatch_fold(
+                        &g,
                         ["lora_fold", "lora_fold_simd", "lora_fold_simd_half"][i],
-                        &[&out[i], &a, &b],
-                        &[&[n as u32, k as u32, rank as u32, factor.to_bits(), 1]],
-                        size(k.div_ceil(tile), n.div_ceil(tile)),
-                        if i == 0 { 256 } else { 128 },
+                        &out[i],
+                        &a,
+                        &b,
+                        n,
+                        k,
+                        rank,
+                        factor,
                         true,
-                    );
-                    g.finish(c)?;
+                    )?;
                     Ok(())
                 })?;
                 if round > 0 {

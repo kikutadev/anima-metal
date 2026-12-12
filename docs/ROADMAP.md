@@ -2,7 +2,7 @@
 
 ## Current pass: native LoRA folding and validation
 
-Unify single and stacked LoRA Metal dispatch, and validate stored BF16/FP16 values in the kernel, including overflow. Compare exact native text and real Comfy graph outputs. Stock is read-only; artwork remains local.
+Single and stacked adapters now use the same checked dispatch; Metal checks the actual BF16 or FP16 stored bits in all three merge kernels. Overflow, nonfinite inputs, and finite reference results verified. 55 Rust tests passed. Real compact text adapter and six standard/native graphs queued; no new full-model parity claim yet. Stock is read-only; all new images remain local.
 
 ## Current pass: reuse stock CLIP contexts across sampling sessions
 

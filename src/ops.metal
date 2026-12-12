@@ -573,7 +573,14 @@ kernel void nag_blend(device half* pos [[buffer(0)]],device const half* neg [[bu
 
 // Each group folds a 16x16 weight tile; rank slices are shared between
 // output columns/rows. No full-size delta matrix or second model copy.
-kernel void lora_fold(device ushort* w [[buffer(0)]],device const float* down [[buffer(1)]],device const float* up [[buffer(2)]],constant uint* p [[buffer(3)]],uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]]){
+inline void lora_store_checked(device ushort* w,uint ix,float value,bool fp16,device atomic_uint* bad){
+    ushort z=to_bf(value);
+    ushort result=fp16?as_type<ushort>(half(bf(z))):z;
+    w[ix]=result;
+    uint exponent=fp16?0x7c00u:0x7f80u;
+    if((result&exponent)==exponent)atomic_fetch_or_explicit(bad,1u,memory_order_relaxed);
+}
+kernel void lora_fold(device ushort* w [[buffer(0)]],device const float* down [[buffer(1)]],device const float* up [[buffer(2)]],device atomic_uint* bad [[buffer(3)]],constant uint* p [[buffer(4)]],uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]]){
     uint r=g.y*16+tid/16,c=g.x*16+tid%16;
     uint n=p[0],k=p[1],rank=p[2];float sum=0.f;
     threadgroup float a[16][16],b[16][16];
@@ -586,8 +593,7 @@ kernel void lora_fold(device ushort* w [[buffer(0)]],device const float* down [[
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
     if(r<n&&c<k){
-        uint ix=r*k+c;ushort z=to_bf(bf(w[ix])+as_type<float>(p[3])*sum);
-        w[ix]=p[4]?as_type<ushort>(half(bf(z))):z;
+        uint ix=r*k+c;lora_store_checked(w,ix,bf(w[ix])+as_type<float>(p[3])*sum,p[4],bad);
     }
 }
 
@@ -636,7 +642,7 @@ kernel void er_sde_cfg_update(device float* x [[buffer(0)]],device const ushort*
 // 32x32 output tile, four SIMD groups. Float fragments retain FP32
 // adapter inputs; weight rounding is performed only in the epilogue.
 template<typename T>
-inline void lora_fold_matrix(device ushort* w,device const float* down,device const float* up,constant uint* p,uint2 g,uint tid,uint sg,uint lane,threadgroup T (*a)[16],threadgroup T (*b)[32]){
+inline void lora_fold_matrix(device ushort* w,device const float* down,device const float* up,device atomic_uint* bad,constant uint* p,uint2 g,uint tid,uint sg,uint lane,threadgroup T (*a)[16],threadgroup T (*b)[32]){
     uint n=p[0],k=p[1],rank=p[2];
     uint r0=g.y*32,c0=g.x*32;
     uint fm=(lane/4&4)+(lane/2%4),fn=(lane/4&2)*2+(lane%2)*2;
@@ -660,13 +666,13 @@ inline void lora_fold_matrix(device ushort* w,device const float* down,device co
     }
     for(uint i=0;i<2;i++)for(uint j=0;j<2;j++)for(uint v=0;v<2;v++){
         uint r=r0+rm+i*16,c=c0+cn+j*16+v;
-        if(r<n&&c<k){uint ix=r*k+c;ushort z=to_bf(bf(w[ix])+as_type<float>(p[3])*acc[i][j].thread_elements()[v]);w[ix]=p[4]?as_type<ushort>(half(bf(z))):z;}
+        if(r<n&&c<k){uint ix=r*k+c;lora_store_checked(w,ix,bf(w[ix])+as_type<float>(p[3])*acc[i][j].thread_elements()[v],p[4],bad);}
     }
 }
 
 #define LORA_MATRIX(NAME,T) \
-kernel void NAME(device ushort* w [[buffer(0)]],device const float* down [[buffer(1)]],device const float* up [[buffer(2)]],constant uint* p [[buffer(3)]],uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]){ \
-    threadgroup T a[32][16],b[16][32];lora_fold_matrix<T>(w,down,up,p,g,tid,sg,lane,a,b);}
+kernel void NAME(device ushort* w [[buffer(0)]],device const float* down [[buffer(1)]],device const float* up [[buffer(2)]],device atomic_uint* bad [[buffer(3)]],constant uint* p [[buffer(4)]],uint2 g [[threadgroup_position_in_grid]],uint tid [[thread_index_in_threadgroup]],uint sg [[simdgroup_index_in_threadgroup]],uint lane [[thread_index_in_simdgroup]]){ \
+    threadgroup T a[32][16],b[16][32];lora_fold_matrix<T>(w,down,up,bad,p,g,tid,sg,lane,a,b);}
 LORA_MATRIX(lora_fold_simd,float)
 LORA_MATRIX(lora_fold_simd_half,half)
 
