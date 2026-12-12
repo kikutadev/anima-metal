@@ -1,8 +1,12 @@
 # Roadmap
 
+## Current pass: compact stock CLIP adapter input and immutable source identity
+
+The Python stock CLIP bridge already converts hidden states to BF16 before caching. Transfer those words without expanding to F32 on disk; expand exactly once into shared Metal storage, preserving original FP32 diagnostic input. Bind cached native conditioning and MODEL use to the actual loaded checkpoint, executable and custom adapter file identities. Test exact output, changed-source rejection and LoRA execution.
+
 ## Current pass: interruptible predictor transport
 
-Use nonblocking input/output pipes and retry transient EAGAIN, preserving interruption checks and child cleanup. Real 8 MiB stalled-pipe interruption, child reaping and session reset passed. Actual Turbo 4step v3 art comparison with standard LoRA, stock CLIP and native VAE submitted.
+Use nonblocking input/output pipes and retry transient EAGAIN, preserving interruption checks and child cleanup. Real 8 MiB stalled-pipe interruption, child reaping and session reset passed. Actual Turbo 4step v3 768×1024 four-step CFG 1 ER-SDE art comparison with standard LoRA, stock CLIP and native VAE completed. The four-step base is visibly underconverged; the Turbo output is a resolved illustration. This is not a comparison against a full-step baseline. Artwork remains local.
 
 ## Current pass: direct ComfyUI checkout installation
 
