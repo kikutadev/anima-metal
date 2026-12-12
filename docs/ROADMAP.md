@@ -2,7 +2,7 @@
 
 ## Current pass: normal checkout and Turbo baseline qualification
 
-Run the actual Comfy server against the repository root entrypoint. Compare Turbo 4step to the same scene with a normal full-step recipe rather than the underconverged four-step control alone. Record original-image evaluation locally, without Stock writes.
+Run the actual Comfy server against the repository root entrypoint. Compare Turbo 4step to the same scene with a normal full-step recipe rather than the underconverged four-step control alone. Completed: real repository-root registration and 768×1024 Base v1.0 24-step Euler/simple CFG 4.5 graph; same prompt/seed as the four-step Turbo v3 ER-SDE CFG 1 recipe. The normal graph completed in 109.07 s and earlier Turbo graph in 12.44 s, but runs were not controlled timing pairs. Turbo better resolved scene/clothing on this one prompt; normal retained a softer expression. Add ordinary LoraLoaderModelOnly + native VAE four-step UI/API example, ten links checked. Original-image evaluation remains local, without Stock writes.
 
 ## Current pass: compact stock CLIP adapter input and immutable source identity
 

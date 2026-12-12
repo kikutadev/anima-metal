@@ -24,6 +24,7 @@ def main():
     p.add_argument("--width",type=int,default=256)
     p.add_argument("--height",type=int,default=256)
     p.add_argument("--art-draft",type=Path,help="Run only two art graphs using this prompt draft")
+    p.add_argument("--art-base-only",action="store_true",help="Render only the draft at its full-step base recipe")
     p.add_argument("--art-strength",type=float,default=0.35)
     p.add_argument("--stock-clip",action="store_true")
     p.add_argument("--standard-lora",action="store_true")
@@ -36,15 +37,16 @@ def main():
     p.add_argument("--output",type=Path,required=True)
     args=p.parse_args()
     draft=json.loads(args.art_draft.read_text()) if args.art_draft else None
+    if args.art_base_only and not draft:p.error("--art-base-only requires --art-draft")
     if draft:
-        assert args.ksampler and len(args.adapter)==1
+        assert args.ksampler and len(args.adapter)==(0 if args.art_base_only else 1)
         args.width,args.height,args.steps=(draft["generation_settings"][k] for k in ("width","height","steps"))
     out=args.output.resolve()
     out.mkdir(parents=True,exist_ok=False)
     comfy=args.comfy.resolve()
     with tempfile.TemporaryDirectory(prefix="anima-comfy-qa-") as tmp:
         root=Path(tmp)
-        links=[("custom_nodes/anima_metal",ROOT/"comfyui_anima_metal")]
+        links=[("custom_nodes/anima_metal",ROOT)]
         for group,file in [("text_encoders",args.qwen),("diffusion_models",args.dit),("vae",args.vae),*(("loras",a) for a in args.adapter)]:
             links.append((f"models/{group}/{file.name}",file.resolve()))
         for path,target in links:
@@ -169,7 +171,7 @@ def main():
                         time.sleep(1)
                 if draft:
                     render("base",1)
-                    render("boost",1,args.art_strength,standard_lora=args.standard_lora)
+                    if not args.art_base_only:render("boost",1,args.art_strength,standard_lora=args.standard_lora)
                     print("PASS: art comparison",flush=True)
                     return
                 base=render("base",1,stock_vae=args.stock_vae)
