@@ -37,11 +37,16 @@ The executable runs text, denoise and decode in separate native processes, relea
 
 ## ComfyUI
 
-Build the Rust executable, then link the independent node package into ComfyUI:
+Install directly in ComfyUI's custom_nodes directory:
 
 ```sh
-ln -s "$PWD/comfyui_anima_metal" /path/to/ComfyUI/custom_nodes/anima_metal
+cd /path/to/ComfyUI/custom_nodes
+git clone https://github.com/kikutadev/anima-metal.git
+cd anima-metal
+cargo build --release --locked
 ```
+
+For an existing checkout outside ComfyUI, link its `comfyui_anima_metal` subdirectory into custom_nodes instead. Use only one installation. Restart ComfyUI.
 
 Place the checkpoints in the usual `models/diffusion_models`, `models/text_encoders`, `models/vae`, and `models/loras` directories. Set `ANIMA_METAL_BIN` if the executable is outside `target/release`.
 
