@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current pass: interruptible predictor transport
+
+Use nonblocking input/output pipes and retry transient EAGAIN, preserving interruption checks and child cleanup. Qualify against a stalled child and actual GPU sampling.
+
 ## Current pass: direct ComfyUI checkout installation
 
 Make a normal repository clone under custom_nodes discoverable without manual symlinks. Keep the standalone Rust build and existing package entrypoint. Verified direct root loading with actual ComfyUI 0.37.0: all 5 custom nodes registered and input/output schemas inspected. All three repositories loaded in the same process. Existing package symlink installation remains available.
