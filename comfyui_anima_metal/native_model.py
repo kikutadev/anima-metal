@@ -42,10 +42,17 @@ class NativeAnima(model_base.Anima):
 def adapter_args(loras):
     return [flag for path,scale in loras for flag in (f"--lora={path}",f"--lora-scale={scale}")]
 
+def source_identity(source):
+    path,loras=source
+    return (client.file_signature(client.binary()),client.file_signature(path),
+            tuple((client.file_signature(p),scale) for p,scale in loras))
+
 def check_patcher(patcher, wrapped=False):
     from comfy.model_sampling import ModelSamplingDiscreteFlow
     if not isinstance(patcher.model, NativeAnima):
         raise ValueError("Expected Anima Metal MODEL")
+    if patcher.model.native_file_identity!=source_identity(patcher.model.native_source):
+        raise ValueError("Anima MODEL files changed; reload MODEL")
     for key in ("patches","hook_patches","weight_wrapper_patches","injections","additional_models"):
         if getattr(patcher,key,None):
             raise ValueError(f"Unsupported MODEL modification: {key}")
@@ -98,6 +105,7 @@ def load_model(path, loras):
     model=NativeAnima(config,device=torch.device("cpu"))
     model.diffusion_model=NativeDiffusion()
     model.native_source=(path,loras)
+    model.native_file_identity=source_identity(model.native_source)
     model.native_active_source=None
     model.native_active_signature=None
     model.native_clip_cache=None
@@ -201,12 +209,12 @@ def adapt_clip(source,hidden,ids,weights):
     binary=client.binary()
     with tempfile.TemporaryDirectory(prefix="anima-clip-adapter-") as d:
         root=Path(d)
-        raw=root/"source.f32"
-        hidden.detach().cpu().to(torch.bfloat16).float().contiguous().numpy().astype("<f4",copy=False).tofile(raw)
+        raw=root/"source.bf16"
+        hidden.view(torch.int16).numpy().astype("<i2",copy=False).tofile(raw)
         tokens=root/"tokens.json"
         tokens.write_text(json.dumps({"ids":ids.cpu().tolist(),"weights":weights.cpu().float().tolist()},allow_nan=False))
         output=root/"context.bf16"
-        command=[str(binary),"adapt-context",dit,str(raw),str(tokens),str(output),*adapter_args(loras)]
+        command=[str(binary),"adapt-context-bf16",dit,str(raw),str(tokens),str(output),*adapter_args(loras)]
         client.run(command,root/"adapter.log",model_management.throw_exception_if_processing_interrupted,lambda *_:None,1)
         return read_context(output)
 

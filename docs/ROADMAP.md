@@ -2,7 +2,7 @@
 
 ## Current pass: compact stock CLIP adapter input and immutable source identity
 
-The Python stock CLIP bridge already converts hidden states to BF16 before caching. Transfer those words without expanding to F32 on disk; expand exactly once into shared Metal storage, preserving original FP32 diagnostic input. Bind cached native conditioning and MODEL use to the actual loaded checkpoint, executable and custom adapter file identities. Test exact output, changed-source rejection and LoRA execution.
+The Python stock CLIP bridge already converts hidden states to BF16 before caching. Transfer those words without expanding to F32 on disk; expand exactly once into shared Metal storage, preserving original FP32 diagnostic input. Bind cached native conditioning and MODEL use to the actual loaded checkpoint, executable and custom adapter file identities. Implemented direct BF16 transport with exact expansion of every finite BF16 bit pattern, 54 Rust tests, 7 Python client tests and actual Comfy loader/mock-child checks. Actual compact versus wide native adapter output and standard Comfy LoRA graph comparisons queued; no speed claim.
 
 ## Current pass: interruptible predictor transport
 

@@ -397,25 +397,34 @@ fn adapter_context(
 }
 
 /// Accept Qwen hidden states and T5 token weights from an external CLIP encoder.
-pub(crate) fn adapt_context(args: &[String]) -> Result<()> {
+pub(crate) fn adapt_context(args: &[String], compact: bool) -> Result<()> {
     ensure!(
         args.len() == 4,
-        "usage: adapt-context DIT SOURCE_F32 TOKENS_JSON OUTPUT_CONTEXT"
+        "usage: adapt-context DIT SOURCE_F32 TOKENS_JSON OUTPUT_CONTEXT (adapt-context-bf16 accepts BF16)"
     );
     let file = fs::File::open(&args[1])?;
     let bytes_len = file.metadata()?.len() as usize;
+    let element_bytes = if compact { 2 } else { 4 };
+    let stride = TD * element_bytes;
     ensure!(
-        bytes_len > 0 && bytes_len % (TD * 4) == 0 && bytes_len <= 4096 * TD * 4,
+        bytes_len > 0 && bytes_len % stride == 0 && bytes_len <= 4096 * stride,
         "invalid source context size"
     );
     let raw = fs::read(&args[1])?;
-    ensure!(
-        raw.len() == bytes_len
-            && raw
-                .chunks_exact(4)
+    ensure!(raw.len() == bytes_len, "source context size changed");
+    if compact {
+        ensure!(
+            raw.chunks_exact(2)
+                .all(|x| bf16::from_bits(u16::from_le_bytes(x.try_into().unwrap())).is_finite()),
+            "invalid BF16 source context"
+        );
+    } else {
+        ensure!(
+            raw.chunks_exact(4)
                 .all(|x| f32::from_le_bytes(x.try_into().unwrap()).is_finite()),
-        "invalid source context"
-    );
+            "invalid source context"
+        );
+    }
     let tokens: Value = serde_json::from_slice(&fs::read(&args[2])?)?;
     let ids: Vec<u32> = serde_json::from_value(tokens["ids"].clone())?;
     let weights: Vec<f32> = serde_json::from_value(tokens["weights"].clone())?;
@@ -427,16 +436,49 @@ pub(crate) fn adapt_context(args: &[String]) -> Result<()> {
         "invalid T5 token sequence"
     );
     let mut g = Gpu::new_for("text")?;
-    let source = g.data(&raw);
+    let source = if compact {
+        let b = g.alloc(raw.len() * 2);
+        let dst =
+            unsafe { std::slice::from_raw_parts_mut(b.contents().cast::<f32>(), raw.len() / 2) };
+        expand_bf16(&raw, dst);
+        b
+    } else {
+        g.data(&raw)
+    };
     let (out, report) = adapter_context(
         &mut g,
         &args[0],
         &source,
-        bytes_len / (TD * 4),
+        bytes_len / stride,
         &ids,
         Some(&weights),
     )?;
     fs::write(&args[3], bytes(&out))?;
     println!("{report}");
     Ok(())
+}
+
+fn expand_bf16(raw: &[u8], dst: &mut [f32]) {
+    assert_eq!(raw.len(), dst.len() * 2);
+    for (v, b) in dst.iter_mut().zip(raw.chunks_exact(2)) {
+        *v = f32::from_bits((u16::from_le_bytes([b[0], b[1]]) as u32) << 16);
+    }
+}
+
+#[cfg(test)]
+mod adapter_wire_tests {
+    use super::*;
+    #[test]
+    fn compact_expansion_preserves_every_finite_bf16_bit_pattern() {
+        let values: Vec<_> = (0..=u16::MAX)
+            .filter(|v| bf16::from_bits(*v).is_finite())
+            .collect();
+        let raw: Vec<_> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+        let mut result = vec![0.; values.len()];
+        expand_bf16(&raw, &mut result);
+        assert!(result
+            .iter()
+            .zip(values)
+            .all(|(f, b)| f.to_bits() == bf16::from_bits(b).to_f32().to_bits()));
+    }
 }

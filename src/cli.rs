@@ -10,7 +10,8 @@ USAGE
   anima-metal decode VAE LATENT WIDTH HEIGHT OUTPUT.png
   anima-metal decode-batch VAE LATENTS_F32 WIDTH HEIGHT COUNT RGB_F32
   anima-metal predict-server DIT [--lora=FILE --lora-scale=N]
-  anima-metal adapt-context DIT SOURCE_F32 TOKENS_JSON OUTPUT_CONTEXT [--lora=FILE --lora-scale=N]
+  anima-metal adapt-context DIT SOURCE_F32 TOKENS_JSON OUTPUT_CONTEXT
+  anima-metal adapt-context-bf16 DIT SOURCE_BF16 TOKENS_JSON OUTPUT_CONTEXT [--lora=FILE --lora-scale=N]
   anima-metal sparse-exec-bench
   anima-metal qkv-bench DIT
   anima-metal gemm-bench DIT
@@ -224,6 +225,7 @@ pub(crate) fn run() -> Result<()> {
                 | "plan"
                 | "predict-server"
                 | "adapt-context"
+                | "adapt-context-bf16"
         )
     ) {
         let mut adapters: Vec<(String, Option<f32>)> = Vec::new();
@@ -448,7 +450,10 @@ pub(crate) fn run() -> Result<()> {
         }
     }
     if args.get(1).map(String::as_str) == Some("adapt-context") {
-        return text::adapt_context(&args[2..]);
+        return text::adapt_context(&args[2..], false);
+    }
+    if args.get(1).map(String::as_str) == Some("adapt-context-bf16") {
+        return text::adapt_context(&args[2..], true);
     }
     if args.get(1).map(String::as_str) == Some("predict-server") {
         return predictor::run(&args[2..]);

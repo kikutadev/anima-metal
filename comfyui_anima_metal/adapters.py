@@ -154,7 +154,7 @@ class NativePatcher(model_patcher.ModelPatcher):
         return accepted
 
 def signature(patcher):
-    return patcher.model.native_source,tuple(g[0] for g in patcher.get_attachment(KEY) or ())
+    return patcher.model.native_file_identity,tuple(g[0] for g in patcher.get_attachment(KEY) or ())
 
 def export_tensors(tensors):
     """Borrow independent contiguous CPU factors; copy only aliased storage."""
