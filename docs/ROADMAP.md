@@ -2,7 +2,7 @@
 
 ## Current pass: interruptible predictor transport
 
-Use nonblocking input/output pipes and retry transient EAGAIN, preserving interruption checks and child cleanup. Qualify against a stalled child and actual GPU sampling.
+Use nonblocking input/output pipes and retry transient EAGAIN, preserving interruption checks and child cleanup. Real 8 MiB stalled-pipe interruption, child reaping and session reset passed. Actual Turbo 4step v3 art comparison with standard LoRA, stock CLIP and native VAE submitted.
 
 ## Current pass: direct ComfyUI checkout installation
 

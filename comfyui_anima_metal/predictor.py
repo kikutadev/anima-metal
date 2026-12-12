@@ -27,6 +27,8 @@ class Predictor:
             self.child = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                           stderr=log, bufsize=0, env=child_env())
             try:
+                os.set_blocking(self.child.stdin.fileno(), False)
+                os.set_blocking(self.child.stdout.fileno(), False)
                 if self.read(6) != b"ready\n":
                     raise RuntimeError("Native predictor startup failed")
                 yield self
@@ -63,7 +65,10 @@ class Predictor:
         while view:
             model_management.throw_exception_if_processing_interrupted()
             if select.select([fd], [], [], 0.25)[0]:
-                n = os.readv(fd, [view[:65536]])
+                try:
+                    n = os.readv(fd, [view[:65536]])
+                except BlockingIOError:
+                    continue
                 if not n:
                     raise EOFError("Native predictor closed stdout")
                 view = view[n:]
@@ -75,7 +80,10 @@ class Predictor:
         while view:
             model_management.throw_exception_if_processing_interrupted()
             if select.select([], [fd], [], 0.25)[1]:
-                n = os.write(fd, view[:65536])
+                try:
+                    n = os.write(fd, view[:65536])
+                except BlockingIOError:
+                    continue
                 if not n:
                     raise EOFError("Native predictor closed stdin")
                 view = view[n:]
