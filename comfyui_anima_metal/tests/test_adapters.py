@@ -46,3 +46,39 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(len(state[adapters.KEY]),1)
             self.assertNotEqual(patcher.patches_uuid,"base")
             self.assertEqual(len(state[adapters.KEY][0][2]),3)
+
+    def test_raw_alpha_and_canonical_alias(self):
+        model=types.SimpleNamespace(anima_native_aliases={"alias":"diffusion_model.block.weight","block":"diffusion_model.block.weight","diffusion_model.block":"diffusion_model.block.weight"})
+        weights={"alias.lora_down.weight":torch.ones(2,3),"alias.lora_up.weight":torch.ones(4,2)}
+        for alpha in (torch.tensor(float("nan")),torch.tensor(float("inf")),torch.ones(2),torch.tensor(1j)):
+            with self.subTest(alpha=alpha):
+                with self.assertRaisesRegex(ValueError,"Invalid native LoRA alpha"):
+                    adapters.normalize_adapter(model,dict(weights,**{"alias.alpha":alpha}))
+        adapters.normalize_adapter(model,dict(weights,**{"alias.alpha":torch.tensor(2.)}))
+        getattr(model,"anima_native_aliases")["diffusion_model.block"]="wrong"
+        with self.assertRaisesRegex(ValueError,"Invalid canonical"):
+            adapters.normalize_adapter(model,weights)
+
+    def test_stack_requires_fresh_attachment(self):
+        model=types.SimpleNamespace(anima_native_aliases={"block":"diffusion_model.block.weight","diffusion_model.block":"diffusion_model.block.weight"})
+        weights={"block.lora_down.weight":torch.ones(2,3),"block.lora_up.weight":torch.ones(4,2)}
+        tensor_key="diffusion_model.block.lora_down.weight"
+        old=("old",0.5,{tensor_key:torch.ones(2,3)})
+        new=("new",0.5,{tensor_key:torch.ones(2,3)})
+        base=types.SimpleNamespace(model=model,get_attachment=lambda key:(old,))
+        def run(groups,strength):
+            result=types.SimpleNamespace(get_attachment=lambda key:groups)
+            fake_sd=types.SimpleNamespace(load_lora_for_models=lambda *args,**kwargs:(result,None))
+            fake_comfy=types.SimpleNamespace(sd=fake_sd)
+            modules={"comfy":fake_comfy}
+            if "anima"=="p_image":
+                modules[adapters.__package__+".native_text"]=types.SimpleNamespace(NativeTextEncoder=type("NativeTextEncoder",(),{}))
+            with patch.dict(sys.modules,modules):
+                adapters.install_strict_loader()
+                return fake_sd.load_lora_for_models(base,None,weights,strength,0)
+        self.assertIsNotNone(run((old,new),0.5))
+        self.assertIsNotNone(run((old,),0))
+        for groups,strength in (((old,),0.5),((old,old),0.5),((new,new),0.5),((old,new),0)):
+            with self.subTest(groups=len(groups),strength=strength):
+                with self.assertRaises(ValueError):
+                    run(groups,strength)

@@ -64,15 +64,18 @@ def normalize_adapter(model,weights):
             if stem+up not in weights:
                 raise ValueError("Missing native LoRA up factor: "+stem)
             target=name.removesuffix(".weight")
-            if target not in aliases:
-                raise ValueError("Missing canonical native LoRA alias: "+target)
+            if aliases.get(target)!=name:
+                raise ValueError("Invalid canonical native LoRA alias: "+target)
 
             targets.add(name);used.update((key,stem+up))
             canonical[target+".lora_down.weight"]=weights[key]
             canonical[target+".lora_up.weight"]=weights[stem+up]
             if stem+".alpha" in weights:
+                alpha=weights[stem+".alpha"]
+                if not isinstance(alpha,torch.Tensor) or alpha.numel()!=1 or alpha.is_complex() or not math.isfinite(float(alpha.item())):
+                    raise ValueError("Invalid native LoRA alpha: "+stem)
                 used.add(stem+".alpha")
-                canonical[target+".alpha"]=weights[stem+".alpha"]
+                canonical[target+".alpha"]=alpha
             break
     if not targets or used!=set(weights):
         raise ValueError("Unsupported or orphan native LoRA tensors")
@@ -95,11 +98,15 @@ def install_strict_loader():
             if clip is not None and strength_clip!=0:
                 raise ValueError("Anima native LoRA targets MODEL only; set CLIP strength to zero")
             lora,targets=normalize_adapter(model.model,lora)
+            prior=model.get_attachment(KEY) or ()
             result=original(model,clip,lora,strength_model,strength_clip,*args,**kwargs)
+            groups=result[0].get_attachment(KEY) or ()
+            expected=len(prior)+int(strength_model!=0)
+            if len(groups)!=expected or tuple(g[0] for g in groups[:len(prior)])!=tuple(g[0] for g in prior):
+                raise ValueError("Native LoRA stack was not preserved or appended")
             if strength_model!=0:
-                groups=result[0].get_attachment(KEY) or ()
-                if not groups:
-                    raise ValueError("No native LoRA targets accepted")
+                if any(groups[-1][0]==g[0] for g in prior):
+                    raise ValueError("Native LoRA attachment identity was reused")
                 accepted={k.removesuffix(".lora_down.weight")+".weight" for k in groups[-1][2] if k.endswith(".lora_down.weight")}
 
                 if accepted!=targets:
