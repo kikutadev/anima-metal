@@ -2,7 +2,7 @@
 
 ## Native LoRA stack acceptance
 
-Python unit suite: 10 passed, including invalid alpha, canonical alias mismatch, dropped second adapter and unchanged zero-strength stack.
+Python unit suite: 10 passed, including invalid alpha, canonical alias mismatch, dropped second adapter and unchanged zero-strength stack. Real standard loader: Highres Aesthetic Boost 896, Turbo 4step v3 1092, Turbo v0.2 1016 tensors exact; zero, invalid input and cleanup passed.
 
 Validate scalar finite alpha and canonical alias identity before Comfy conversion. Require exactly one new attachment for each nonzero load and no new attachment at zero strength. Reject a missing second adapter even when its target set matches an existing adapter. Verify isolated regression tests and real adapters.
 
