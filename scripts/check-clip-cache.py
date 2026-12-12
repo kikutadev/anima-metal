@@ -38,3 +38,37 @@ with patch.object(n,"adapt_clip",adapt):
     other.get(a,ids,w)
     assert len(calls)==6 and calls[-1]!=calls[0]
 print("PASS exact cache hit, changed weights/ids/hidden, eviction, input validation, mutation and adapter isolation")
+
+# New temporary adapter filenames do not invalidate the same semantic stack.
+with patch.object(n,"adapt_clip",adapt):
+    cache=n.ClipContextCache()
+    a=torch.zeros(1,2,1024);ids=torch.tensor([1,2]);w=torch.ones(2)
+    cache.begin(("dit",(("tmp-one",.5),)),("identity",1))
+    before=len(calls)
+    expected=cache.get(a,ids,w)
+    cache.end()
+    assert cache.source is None
+    cache.begin(("dit",(("tmp-two",.5),)),("identity",1))
+    assert torch.equal(cache.get(a,ids,w),expected)
+    assert len(calls)==before+1 and cache.hits==1
+    cache.end()
+    cache.begin(("dit",(("tmp-three",.5),)),("identity",2))
+    cache.get(a,ids,w)
+    assert len(calls)==before+2
+    cache.end()
+    for _ in range(2):
+        cache.begin(("dit",()),None)
+        cache.get(a,ids,w);cache.end()
+        assert not cache.entries
+    assert len(calls)==before+4
+from types import SimpleNamespace
+from comfyui_anima_metal import adapters
+f=torch.ones(1)
+model=SimpleNamespace(model=SimpleNamespace(native_file_identity=("source",)),get_attachment=lambda k:(("group",.5,{"factor":f}),))
+before=adapters.cache_identity(model)
+f.add_(1)
+assert before!=adapters.cache_identity(model)
+with torch.inference_mode():
+    f=torch.ones(1)
+assert adapters.cache_identity(model) is None
+print("PASS cross-session identity, temporary export path independence and mutation invalidation")

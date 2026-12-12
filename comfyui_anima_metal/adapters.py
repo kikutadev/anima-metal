@@ -156,6 +156,17 @@ class NativePatcher(model_patcher.ModelPatcher):
 def signature(patcher):
     return patcher.model.native_file_identity,tuple(g[0] for g in patcher.get_attachment(KEY) or ())
 
+def cache_identity(patcher):
+    """Only reuse across sessions for the same immutable factors and source files."""
+    versions=[]
+    try:
+        for _,_,tensors in patcher.get_attachment(KEY) or ():
+            versions.append(tuple((name,value._version) for name,value in tensors.items()))
+    except RuntimeError:
+        # Inference-mode tensors have no mutation version counter.
+        return None
+    return signature(patcher),tuple(versions)
+
 def export_tensors(tensors):
     """Borrow independent contiguous CPU factors; copy only aliased storage."""
     packed={};seen=set()
@@ -164,7 +175,7 @@ def export_tensors(tensors):
         storage=tensor.untyped_storage().data_ptr()
         if storage in seen:
             tensor=tensor.clone()
-        seen.add(storage)
+        seen.add(tensor.untyped_storage().data_ptr())
         packed[key]=tensor
     return packed
 

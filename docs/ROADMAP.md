@@ -1,8 +1,8 @@
 # Roadmap
 
-## Current pass: bounded standard LoRA factor export
+## Current pass: reuse stock CLIP contexts across sampling sessions
 
-Write clone-local factors directly as safetensors, one contiguous tensor at a time, avoiding Python's full-adapter bytes copies. Preserve exact tensor names, dtype, geometry and values including aliased storage. Verify real standard loader exports and peak process memory against the previous serializer. Use no shared dependency between repositories. Stock read-only; generated validation images remain private.
+Keep at most two CPU context entries for identical model and adapter identities. Invalidate on tracked mutations; untrackable inference-mode factors are cached only within a session. Six actual Comfy graphs and seven images matched prior RGB exactly; repeated base-to-batch sampling recorded two context cache hits instead of zero. Seven Python tests passed. Discard trial streaming serialization because measured RSS was essentially unchanged; retain upstream safetensors and correct storage alias tracking. Stock read-only; generated validation images remain private.
 
 ## Current pass: normal checkout and Turbo baseline qualification
 

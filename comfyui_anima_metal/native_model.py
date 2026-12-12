@@ -116,6 +116,7 @@ def load_model(path, loras):
     patcher=adapters.NativePatcher(model,device,torch.device("cpu"))
     lock=Lock()
     active=None
+    clip_cache=ClipContextCache()
 
     def outer(executor,*args,**kwargs):
         nonlocal active
@@ -127,7 +128,8 @@ def load_model(path, loras):
             with adapters.effective_source(current) as source:
                 model.native_active_source=source
                 model.native_active_signature=adapters.signature(current)
-                model.native_clip_cache=ClipContextCache(source)
+                clip_cache.begin(source,adapters.cache_identity(current))
+                model.native_clip_cache=clip_cache
                 command=[str(binary),"predict-server",source[0],*adapter_args(source[1])]
                 with Predictor(command).session() as predictor:
                     active=predictor
@@ -138,6 +140,7 @@ def load_model(path, loras):
             model.native_active_signature=None
             if model.native_clip_cache is not None:
                 logging.info("Anima stock CLIP adaptation cache hits: %d",model.native_clip_cache.hits)
+            clip_cache.end()
             model.native_clip_cache=None
             lock.release()
 
@@ -167,13 +170,27 @@ def read_context(output):
     return tensor
 
 class ClipContextCache:
-    """Two exact entries scoped to one sampling session and its adapter stack."""
-    def __init__(self,source):
+    """At most two exact CPU contexts, shared by consecutive identical stacks."""
+    def __init__(self,source=None):
         self.source=source
+        self.identity=None
         self.entries=[]
         self.hits=0
 
+    def begin(self,source,identity):
+        if identity is None or identity!=self.identity:
+            self.entries.clear()
+        self.source=source
+        self.identity=identity
+        self.hits=0
+
+    def end(self):
+        # Export paths live only within effective_source. Never retain them.
+        self.source=None
+        if self.identity is None:self.entries.clear()
+
     def get(self,hidden,ids,weights):
+        if self.source is None:raise RuntimeError("Anima CLIP adaptation outside sampling")
         # Match the actual wire conversion, not object identity. Preserve
         # signed zeros and compare all bytes, including the token weights.
         hidden,ids,weights=clip_inputs(hidden,ids,weights)
