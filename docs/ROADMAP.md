@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current pass: native LoRA folding and validation
+
+Unify single and stacked LoRA Metal dispatch, and validate stored BF16/FP16 values in the kernel, including overflow. Compare exact native text and real Comfy graph outputs. Stock is read-only; artwork remains local.
+
 ## Current pass: reuse stock CLIP contexts across sampling sessions
 
 Keep at most two CPU context entries for identical model and adapter identities. Invalidate on tracked mutations; untrackable inference-mode factors are cached only within a session. Six actual Comfy graphs and seven images matched prior RGB exactly; repeated base-to-batch sampling recorded two context cache hits instead of zero. Seven Python tests passed. Discard trial streaming serialization because measured RSS was essentially unchanged; retain upstream safetensors and correct storage alias tracking. Stock read-only; generated validation images remain private.
