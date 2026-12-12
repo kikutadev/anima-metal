@@ -1,8 +1,12 @@
 # Roadmap
 
+## Current pass: normal checkout and Turbo baseline qualification
+
+Run the actual Comfy server against the repository root entrypoint. Compare Turbo 4step to the same scene with a normal full-step recipe rather than the underconverged four-step control alone. Record original-image evaluation locally, without Stock writes.
+
 ## Current pass: compact stock CLIP adapter input and immutable source identity
 
-The Python stock CLIP bridge already converts hidden states to BF16 before caching. Transfer those words without expanding to F32 on disk; expand exactly once into shared Metal storage, preserving original FP32 diagnostic input. Bind cached native conditioning and MODEL use to the actual loaded checkpoint, executable and custom adapter file identities. Implemented direct BF16 transport with exact expansion of every finite BF16 bit pattern, 54 Rust tests, 7 Python client tests and actual Comfy loader/mock-child checks. Actual compact versus wide native adapter output and standard Comfy LoRA graph comparisons queued; no speed claim.
+The Python stock CLIP bridge already converts hidden states to BF16 before caching. Transfer those words without expanding to F32 on disk; expand exactly once into shared Metal storage, preserving original FP32 diagnostic input. Bind cached native conditioning and MODEL use to the actual loaded checkpoint, executable and custom adapter file identities. Implemented direct BF16 transport with exact expansion of every finite BF16 bit pattern, 54 Rust tests, 7 Python client tests and actual Comfy loader/mock-child checks. Actual compact/wide text adapter output matched all 1,048,576 bytes at scales 0 and 0.65; six real Comfy graphs (seven images) matched prior RGB exactly. No speed claim.
 
 ## Current pass: interruptible predictor transport
 
