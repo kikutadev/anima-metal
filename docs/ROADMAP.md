@@ -1,5 +1,9 @@
 # Roadmap
 
+## Native LoRA stack acceptance
+
+Validate scalar finite alpha and canonical alias identity before Comfy conversion. Require exactly one new attachment for each nonzero load and no new attachment at zero strength. Reject a missing second adapter even when its target set matches an existing adapter. Verify isolated regression tests and real adapters.
+
 ## Current pass: native LoRA folding and validation
 
 Single and stacked adapters now use the same checked dispatch; Metal checks the actual BF16 or FP16 stored bits in all three merge kernels. Overflow, nonfinite inputs, and finite reference results verified. 55 Rust tests passed. Real compact text adapter and six standard/native graphs queued; no new full-model parity claim yet. Stock is read-only; all new images remain local.
