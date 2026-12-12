@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current pass: direct ComfyUI checkout installation
+
+Make a normal repository clone under custom_nodes discoverable without manual symlinks. Keep the standalone Rust build and existing package entrypoint. Verify actual ComfyUI root node registration and schemas, not only Python import.
+
 ## Current pass: native VAE socket and bounded decode batches
 
 Use the native Anima decoder behind ordinary ComfyUI VAEDecode, accepting the unnormalized single-frame Wan21 latent directly and returning unclipped-to-8-bit IMAGE floats (clamped to [0,1]). Keep standalone normalized-latent PNG behavior unchanged. Share layer preparation across bounded groups of independent images, test exact per-image equivalence, validate inputs before GPU work, and supply an editor/API workflow. Implemented native decode-batch, shared stage preparation, direct RGB F32 transport, socket/workflow and preflight. CPU standard VAEDecode bridge, seven client tests and Rust unit tests passed. Real 384×512 two-image VAE batch matches separate raw RGB floats and previous normalized PNG exactly; weight preparation calls 208→104, batch decode 0.783 s (one observation). Six actual ER-SDE ComfyUI graphs with native VAE and two real LoRAs passed, including batch/single and standard/custom loader RGB equality.
